@@ -63,7 +63,7 @@ npm.cmd run db:push
 # 5) البيانات الأولية (إعدادات، قوائم، مستخدمان)
 npm.cmd run db:seed
 
-# 6) تشغيل الخادم والواجهة معاً
+# 6) تشغيل الخادم والواجهة (يضمن تشغيل MySQL تلقائياً إن لم يكن يعمل)
 npm.cmd run dev
 ```
 
@@ -107,23 +107,26 @@ GOLD_PRICE_REFRESH_MINUTES=10
 ## التشغيل اليومي
 
 ```powershell
-# تشغيل MySQL فقط
-powershell -ExecutionPolicy Bypass -File .\tools\mysql-start.ps1
-
-# تشغيل الخادم والواجهة
+# تشغيل الخادم والواجهة — يتحقق من MySQL ويشغّله تلقائياً على Windows إن كان متوقفاً
 npm.cmd run dev
+
+# التحقق من القاعدة أو تشغيلها فقط دون بدء الخادم
+npm.cmd run db:ensure
 
 # إيقاف MySQL بأمان
 powershell -ExecutionPolicy Bypass -File .\tools\mysql-stop.ps1
 ```
 
+> `npm.cmd run dev` يستدعي `predev` ← `tools/ensure-db.mjs`. إن كان المنفذ 3306 مفتوحاً يخرج فوراً، وإن كان مغلقاً يشغّل MySQL المحمول كعملية منفصلة (detached) ثم ينتظر جاهزيته. لا يوجد فحص دوري ولا إعادة تشغيل كل بضع دقائق.
+
 ### الأوامر المتاحة
 
 | الأمر | الوظيفة |
 |---|---|
-| `npm.cmd run dev` | API + Web معاً (إعادة تحميل تلقائية) |
-| `npm.cmd run dev:api` | الخادم فقط على 4000 |
+| `npm.cmd run dev` | API + Web معاً (إعادة تحميل تلقائية) مع ضمان تشغيل MySQL أولاً |
+| `npm.cmd run dev:api` | الخادم فقط على 4000 مع ضمان تشغيل MySQL أولاً |
 | `npm.cmd run dev:web` | الواجهة فقط على 5173 |
+| `npm.cmd run db:ensure` | التحقق من MySQL وتشغيله فقط إن كان متوقفاً (idempotent) |
 | `npm.cmd run build` | بناء الإنتاج للخادم والواجهة |
 | `npm.cmd run typecheck` | فحص أنواع الحزم الثلاث |
 | `npm.cmd test` | اختبارات محرك التسعير والإجماليات المالية (39) |
@@ -182,6 +185,7 @@ Gold/
 │  ├─ codespaces-setup.sh   تهيئة Linux/Codespaces الآمنة
 │  ├─ financial-test.mjs    فحص الدقة المالية والتزامن
 │  ├─ restore-test.mjs      فحص النسخ والاستعادة على قاعدة معزولة
+│  ├─ ensure-db.mjs        ضمان تشغيل MySQL قبل dev (عملية منفصلة)
 │  ├─ mysql-init.ps1
 │  ├─ mysql-start.ps1
 │  ├─ mysql-stop.ps1

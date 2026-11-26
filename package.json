@@ -9,6 +9,8 @@
     "apps/*"
   ],
   "scripts": {
+    "predev": "node tools/ensure-db.mjs",
+    "predev:api": "node tools/ensure-db.mjs",
     "dev": "concurrently -n api,web -c yellow,cyan \"npm run dev -w @gold/api\" \"npm run dev -w @gold/web\"",
     "dev:api": "npm run dev -w @gold/api",
     "dev:web": "npm run dev -w @gold/web",
@@ -17,6 +19,7 @@
     "test": "npm run test -w @gold/pricing",
     "test:stress": "node tools/stress-test.mjs",
     "test:integration": "node tools/integration-test.mjs",
+    "db:ensure": "node tools/ensure-db.mjs",
     "db:cleanup-qa": "npm run db:cleanup-qa -w @gold/api",
     "db:backup": "node tools/backup-db.mjs",
     "db:restore": "node tools/restore-db.mjs",
