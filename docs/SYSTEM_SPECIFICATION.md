@@ -1,6 +1,6 @@
-# المواصفات الكاملة لنظام «ذهب» — الإصدار 0.3.0
+# المواصفات الكاملة لنظام «ذهب» — الإصدار 0.4.0
 
-> المرجع التقني المعتمد لإعادة بناء النظام من الصفر. كل ما في هذا المستند مطابق للكود الموجود في المستودع وقت الإصدار `0.3.0`، ويتضمن ميزات `0.2.0` و`0.2.1` المفصّلة في [CHANGELOG.md](CHANGELOG.md): المخطط، المسارات، الأنواع، الخوارزميات، الشاشات، والاختبارات.
+> المرجع التقني المعتمد لإعادة بناء النظام من الصفر. كل ما في هذا المستند مطابق للكود الموجود في المستودع وقت الإصدار `0.4.0`، ويتضمن ميزات `0.2.0` و`0.2.1` و`0.3.0` المفصّلة في [CHANGELOG.md](CHANGELOG.md): المخطط، المسارات، الأنواع، الخوارزميات، الشاشات، والاختبارات.
 > إن اختلف نص هنا عن نص قديم في ملف آخر، فالمصدر هو الكود ثم هذا المستند.
 
 ---
@@ -121,15 +121,20 @@ Gold/
 │        ├─ lib/                     api, types, format, pricing-preview, auth
 │        └─ pages/                   كل الشاشات
 ├─ packages/pricing/
-│  ├─ src/                           money, karat, engine, types, errors
-│  └─ test/                          engine.test.ts + karat.test.ts
+│  ├─ src/                           money, karat, engine, totals, types, errors
+│  └─ test/                          engine.test.ts + karat.test.ts + totals.test.ts
+├─ .devcontainer/                    GitHub Codespaces: Dockerfile + docker-compose (Node 22 + MySQL 8.4)
+├─ .github/workflows/ci.yml          CI: أنواع، اختبارات، بناء، فحوص حية على MySQL مؤقت
 ├─ tools/
 │  ├─ mysql/                         MySQL محمول (غير متتبّع في git)
-│  ├─ mysql-init.ps1
-│  ├─ mysql-start.ps1
-│  └─ mysql-stop.ps1
+│  ├─ mysql-init.ps1 / mysql-start.ps1 / mysql-stop.ps1   (Windows)
+│  ├─ codespaces-setup.sh            تهيئة Linux/Codespaces الآمنة
+│  ├─ backup-db.mjs / restore-db.mjs
+│  ├─ integration-test.mjs / financial-test.mjs / stress-test.mjs / backup-test.mjs / restore-test.mjs
+│  └─ build-user-guide.mjs / build-spec-pdf.mjs
 ├─ docs/
 │  ├─ SYSTEM_SPECIFICATION.md        هذا المستند
+│  ├─ CODESPACES.md                  دليل Codespaces بالعربية
 │  ├─ ARCHITECTURE.md
 │  ├─ DECISIONS.md
 │  ├─ CHANGELOG.md
@@ -143,12 +148,12 @@ Gold/
 
 | الحزمة | الإصدار | المسؤولية | لا تفعل |
 |---|---|---|---|
-| الجذر `gold-pos` | 0.3.0 | workspaces وسكربتات التطوير/البناء/الاختبار | لا يحتوي منطق أعمال |
-| `@gold/pricing` | 0.3.0 | الأوزان، سعر الغرام، الربح، التقريب، التحقق من المدخلات | لا يعرف HTTP ولا قاعدة البيانات |
-| `@gold/api` | 0.3.0 | REST، مصادقة، صلاحيات، Zod، تدقيق، معاملات Prisma | لا يعيد اختراع معادلة التسعير |
-| `@gold/web` | 0.3.0 | React + TanStack Query + RTL + معاينات محلية | لا تعتمد على حساب مالي إنتاجي خارج المحرك |
+| الجذر `gold-pos` | 0.4.0 | workspaces وسكربتات التطوير/البناء/الاختبار | لا يحتوي منطق أعمال |
+| `@gold/pricing` | 0.4.0 | الأوزان، سعر الغرام، الربح، التقريب، التحقق من المدخلات | لا يعرف HTTP ولا قاعدة البيانات |
+| `@gold/api` | 0.4.0 | REST، مصادقة، صلاحيات، Zod، تدقيق، معاملات Prisma | لا يعيد اختراع معادلة التسعير |
+| `@gold/web` | 0.4.0 | React + TanStack Query + RTL + معاينات محلية | لا تعتمد على حساب مالي إنتاجي خارج المحرك |
 
-الأرقام في `package.json` للحزم الأربع `0.3.0`، وتذييل الواجهة يعرض `الإصدار 0.3.0`، و`GET /api/bootstrap` يُعيد `version: '0.3.0'` من `app.ts`. هذه القيم الثلاث متطابقة حالياً، وأي رفع إصدار لاحق يجب أن يحدّثها معاً.
+الأرقام في `package.json` للحزم الأربع `0.4.0`، وتذييل الواجهة يعرض `الإصدار 0.4.0`، و`GET /api/bootstrap` يُعيد `version` من الثابت `APP_VERSION = '0.4.0'` في `app.ts`. هذه القيم الثلاث متطابقة حالياً، وأي رفع إصدار لاحق يجب أن يحدّثها معاً.
 
 ### 2.4 التقنيات
 
@@ -157,7 +162,7 @@ Gold/
 | الواجهة | React 19، Vite 8، Tailwind CSS 4، React Router 7، TanStack Query 5، lucide-react، خط IBM Plex Sans Arabic |
 | الخادم | Express 5، Zod 4، helmet 8، cors، cookie-parser، bcryptjs 3، TypeScript 7 |
 | البيانات | Prisma 6.19.3، MySQL 8.4 (`utf8mb4`)، `decimal.js` 10 |
-| الاختبار | Vitest 5 (28 اختباراً في ملفين) |
+| الاختبار | Vitest 5 (39 اختباراً في ثلاثة ملفات) |
 | التشغيل | Node.js 20+، npm، PowerShell 5.1+ لسكربتات MySQL على Windows |
 
 ### 2.5 متغيرات البيئة
@@ -169,10 +174,10 @@ Gold/
 | `NODE_ENV` | `development` | `development \| test \| production` | يضبط `secure` في الكوكي وتقييد CORS/Access |
 | `PORT` | `4000` | عدد صحيح موجب | منفذ الـAPI |
 | `DATABASE_URL` | — | مطلوب، غير فارغ | اتصال Prisma بـMySQL |
-| `SESSION_SECRET` | — | مطلوب، 16 حرفاً على الأقل | موقّع/تأمين الجلسات في التطبيق |
+| `SESSION_SECRET` | — | مطلوب، 16 حرفاً على الأقل؛ في الإنتاج تُرفض قيم المثال (`change-me`، `replace-with`…) | محجوز لتأمين الجلسات. رموز الجلسة نفسها عشوائية 256 بت وتُخزَّن SHA-256، ولا تعتمد حالياً على هذا السر |
 | `SESSION_DAYS` | `7` | عدد صحيح موجب | مدة صلاحية الجلسة بالأيام |
 | `TRUST_PROXY` | `0` | 0–10 | عدد الوكلاء الموثوقين عند التشغيل خلف وكيل |
-| `APP_ORIGIN` | `http://localhost:5173` | نص | الأصل المسموح في CORS و`originGuard` |
+| `APP_ORIGIN` | `http://localhost:5173` | نص | الأصل المسموح في CORS و`originGuard`. في التطوير تُضاف أيضاً أصول localhost وعنوانا Codespaces تلقائياً (`config.allowedOrigins`) |
 | `GOLD_PRICE_PROVIDER` | `manual` | `manual \| api` | تفعيل مسار goldapi.dev |
 | `GOLD_PRICE_API_URL` | `https://goldapi.dev/api/v1` | نص | أساس رابط المزوّد |
 | `GOLD_PRICE_API_KEY` | غير مهيأ | اختياري | مفتاح المزوّد؛ يبقى في الخادم فقط |
@@ -187,6 +192,12 @@ Gold/
 | `BACKUP_SCHEDULER` | `on` | `on \| off` | `off` يعطّل المجدول من البيئة (النسخ اليدوي يبقى متاحاً)؛ يُستعمل لتشغيل نسخة اختبار ثانية على نفس القاعدة |
 | `SEED_OWNER_PASSWORD` | غير مهيأ (تطوير: `Admin@2026`) | اختياري في التطوير، إلزامي في الإنتاج | كلمة مرور `admin` عند `db:seed`. |
 | `SEED_SELLER_PASSWORD` | غير مهيأ (تطوير: `Seller@2026`) | اختياري في التطوير، إلزامي في الإنتاج | كلمة مرور `seller` عند `db:seed`. |
+| `CODESPACE_NAME` / `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN` | يضبطهما GitHub Codespaces | — | لاشتقاق أصل `https://<name>-<port>.<domain>` المسموح في التطوير |
+| `WEB_PORT` | `5173` | منفذ | منفذ الواجهة (Vite) والأصل المسموح المقابل |
+| `API_PORT` / `VITE_API_TARGET` | `4000` / `http://127.0.0.1:${API_PORT}` | — | هدف proxy الواجهة لـ`/api` (يُقرأ في `vite.config.ts`) |
+| `PDF_BROWSER` | Edge على Windows، Chromium على Linux | مسار | المتصفح المستعمل لتوليد ملفات PDF للوثائق |
+
+> **حماية الإنتاج (0.4.0):** مع `NODE_ENV=production` يرفض الخادم الإقلاع إن كان `SESSION_SECRET` قيمة مثال أو إن بقي `admin`/`seller` بكلمة مرور التطوير؛ وفي التطوير يطبع تحذيراً.
 
 > `apps/api/.env.example` يحتوي على قيم نائبة فقط (14 مفتاحاً، بلا `SEED_*` وبلا `TRUST_PROXY`). `TRUST_PROXY` مدعوم في `config.ts` لكنه غير مدرج في المثال؛ أضفه يدوياً عند العمل خلف وكيل. لا تُنسخ مفاتيح أو كلمات مرور حقيقية إلى الوثائق ولا إلى المستودع العام. ملف `.env` مستثنى من git عبر `.gitignore`.
 
@@ -199,9 +210,12 @@ Gold/
 | `npm.cmd run dev:api` / `dev:web` | تشغيل أحدهما |
 | `npm.cmd run build` | بناء الإنتاج للخادم والواجهة |
 | `npm.cmd run typecheck` | فحص أنواع الحزم الثلاث |
-| `npm.cmd test` | اختبارات محرك التسعير (28 اختباراً) |
+| `npm.cmd test` | اختبارات محرك التسعير والإجماليات المالية (39 اختباراً) |
 | `npm.cmd run test:integration` | فحص تكاملي شامل على خادم وMySQL حيّين |
 | `npm.cmd run test:stress` | فحص حِمل وتزامن على المسارات الحساسة |
+| `npm.cmd run test:financial` | الدقة المالية والتزامن على خادم حي (14 فحصاً) |
+| `npm.cmd run test:restore` | نسخ ثم استعادة إلى `RESTORE_DATABASE_URL` (اسم ينتهي بـ`_restore_test`) ومقارنة عدد الصفوف |
+| `npm run codespaces:setup` | تهيئة Linux/Codespaces الآمنة (env، انتظار MySQL، generate، db push، seed) |
 | `npm.cmd run db:cleanup-qa` | حذف بيانات الاختبار التي تحمل بادئة `QA-` |
 | `npm.cmd run db:backup` | نسخة احتياطية SQL مؤقتة في `backups/` باسم بتاريخ الوقت (سطر أوامر، خارج نظام الجدولة) |
 | `npm.cmd run db:restore -- <ملف> --yes` | استعادة قاعدة البيانات من `.sql` أو `.sql.gz` بعد إنشاء نسخة أمان `pre-restore-*` تلقائياً |
@@ -371,6 +385,7 @@ Gold/
 | `quantity` | `Int` | default `1` |
 | `unitPrice` | `Decimal(14,2)` | سعر الوحدة النهائي |
 | `lineTotal` | `Decimal(14,2)` | `unitPrice × quantity` مقرّباً لخانتين |
+| `unitCostDinar` | `Decimal(14,2)?` | لقطة `Item.purchaseCostDinar` لحظة البيع (جديد في 0.4.0؛ `null` للفواتير الأقدم) |
 
 فهارس: `[saleId]`, `[itemId]`.
 
@@ -662,7 +677,7 @@ Gold/
 }
 ```
 
-`unitPrice` موجب إلزامي، و`items` غير فارغة. `profitValue` يُخزَّن `0` دائماً عند `profitMode='MANUAL'`. `total` يحسبه الخادم من `Σ(unitPrice × quantity)` مقرّباً لخانتين؛ لا يثق بالعميل في الإجمالي.
+`unitPrice` موجب إلزامي، و`items` غير فارغة. `profitValue` يُخزَّن `0` دائماً عند `profitMode='MANUAL'`. `unitPrice` يُقرَّب لخانتين في الخادم (حد أعلى `1,000,000,000`)، و`lineTotal = round2(unitPrice × quantity)` و`total = Σ lineTotal` بحساب عشري (`computeInvoiceTotals`)؛ لا يثق بالعميل في الإجمالي. كل سطر يحفظ `unitCostDinar`.
 
 ### 4.10 `inventory` — المخزون
 
@@ -701,7 +716,7 @@ Gold/
 |---|---|---|---|
 | `GET` | `/api/dashboard` | أي مستخدم | `{ shopName, currency, prices, table, today, month, inventory, recentSales, lastStocktake, backup, user }` — `backup` ملخص النسخ الاحتياطي للمالك، و`null` للبائع |
 | `GET` | `/api/health` | عام | `{ data: { ok: true, time } }` |
-| `GET` | `/api/bootstrap` | عام | `{ initialized, version: '0.3.0', ...(shopName,currency للمسجّل فقط) }` |
+| `GET` | `/api/bootstrap` | عام | `{ initialized, version: '0.4.0', ...(shopName,currency للمسجّل فقط) }` |
 
 ### 4.14 `backups` — النسخ الاحتياطي (OWNER فقط، جديد في 0.3.0)
 
@@ -885,6 +900,7 @@ class PricingError extends Error {
 - `decimal.js` مع `precision = 28` و`ROUND_HALF_UP`.
 - `toMoney` ⇒ خانتان عشريتان؛ `toWeight` ⇒ ثلاث خانات؛ `roundToStep` كما في 5.6.
 - `toDecimal` يعامل `null` و`undefined` و`''` كـ`fallback` (الافتراضي `0`) قبل أي تحويل، ويرمي `INVALID_NUMBER` لكل قيمة غير منتهية أو غير قابلة للتحويل.
+- **حسابات الشراء والفاتورة والأطقم (0.4.0):** `src/totals.ts` — `purchaseFromGramPrice` (الإجمالي بعملة الشراء مقرّباً لخانتين ثم × الصرف مقرّباً)، `convertToLocal`، `computeInvoiceTotals` (سعر الوحدة مقرّب، `lineTotal = round2(unit × qty)`، `total = Σ lineTotal`)، `sumComponentWeights`، و`computeSetValue` (قيمة الطقم بحساب عشري). لا يُستعمل `Math.round(x*100)/100` في أي مسار مالي.
 - **تنبيه الدقة:** `computeWeights` يُقرّب `total` و`stone` و`inlays` و`netGold` و`basisWeight` إلى **3 خانات** قبل الإرجاع؛ و`computeItemPrice` يبني `basisWeightRaw = toDecimal(weights.basisWeight)` من هذه القيمة المقرَّبة، ثم يحسب `goldValueRaw` و`subtotalRaw` ومبلغ الربح منها. «الخام» هنا يعني بلا تقريب السعر النهائي، لا بلا تقريب الوزن؛ لا تُمرَّر أوزان بأكثر من 3 خانات إلى الحساب الوسيط. التحويل إلى `number` عند الإدخال/الإخراج فقط.
 
 ### 5.2 سعر الغرام
@@ -1012,7 +1028,8 @@ belowCost          = cost !== null && finalPrice < cost
 ### 5.8 تقييم المخزون
 
 - للقطعة: `قيمة = basisWeight × gramPriceKarat + stoneValue`، ثم `× quantity`.
-- للطقم: تُجمع قيمة كل مكوّن بعياره ووزنه وأساسه (`item.weightBasis ?? setting.weightBasis`)، ثم يُضاف سعر الحجر لكل مكوّن.
+- للطقم: تُجمع قيمة كل مكوّن بعياره ووزنه وأساسه (`item.weightBasis ?? setting.weightBasis`)، ثم يُضاف سعر الحجر لكل مكوّن — عبر `computeSetValue` بحساب عشري، والقيمة النهائية تُقرَّب مرة واحدة.
+- لوحة الرئيسية: `inventory.totalWeight` و`goldWeight` = `Σ(وزن الوحدة × quantity)` (منذ 0.4.0؛ كانت تجمع وزن الوحدة فقط)، مطابقةً لـ`/inventory/summary`.
 - إذا لم تتوفر الأونصة والصرف معاً ⇒ `ready=false` وكل القيم صفر.
 - القيمة لحظية بأسعار اليوم، وليست سعر الشراء.
 
@@ -1032,10 +1049,10 @@ nextSequence(tx, name):
 1. تجميع الكميات المطلوبة لكل `itemId` داخل الطلب الواحد.
 2. التحقق من نوع طريقة الدفع إن وُجدت.
 3. التحقق من وجود كل صنف، وحالته `AVAILABLE`، وتوفر الكمية.
-4. حساب `total` في الخادم.
+4. حساب السطور والإجمالي في الخادم بـ`computeInvoiceTotals`: `unitPrice` يُقرَّب لخانتين (نصف لأعلى)، `lineTotal = round2(unitPrice × quantity)`، `total = Σ lineTotal`. سعر يُقرَّب إلى `0.00` ⇒ 400. حد أعلى لسعر الوحدة `1,000,000,000`.
 5. أخذ رقم `INV-#####` من التسلسل.
 6. لكل صنف: `updateMany` بشرط `{ id, status: AVAILABLE, quantity >= wanted }` مع `decrement`؛ فإن لم يُصَب صف واحد ⇒ 409. ثم `updateMany` يحول الصنف إلى `SOLD` عند `quantity <= 0`.
-7. إنشاء `Sale` و`saleItems` مع لقطة السياسة كاملة.
+7. إنشاء `Sale` و`saleItems` مع لقطة السياسة كاملة، و`unitCostDinar` لكل سطر من تكلفة الصنف الحالية.
 8. كتابة تدقيق `CREATE_SALE`.
 9. كل الخطوات داخل `prisma.$transaction`؛ أي فشل يُتراجع كلياً.
 
@@ -1178,7 +1195,7 @@ intervalHours ≥ 24              ⇒ (يوم آخر نجاح عند timeOfDay) 
 |---|---|---|
 | كل سطر في السلة | سعر الشراء `/ وحدة`، تكلفة الشراء، «الربح/الخسارة» | `purchaseUnit = item.purchaseCostDinar`؛ `linePurchaseCost = round2(purchaseUnit × quantity)`؛ `lineTotal = round2(unitPrice × quantity)` |
 | سطر طقم | عدد القطع في الطقم | عدد المكوّنات بوزن > 0 (الحد الأدنى 1) |
-| ملخص الفاتورة | تكلفة الشراء، إجمالي سعر البيع، صافي الربح/الخسارة | `purchaseTotal = round2(Σ purchaseCostDinar × quantity)`؛ `total = round2(Σ unitPrice × quantity)` |
+| ملخص الفاتورة | تكلفة الشراء، إجمالي سعر البيع، صافي الربح/الخسارة | `purchaseTotal = round2(Σ purchaseCostDinar × quantity)`؛ `total = Σ round2(round2(unitPrice) × quantity)` (نفس `computeInvoiceTotals`) |
 | نافذة التأكيد | نفس أرقام التكلفة والربح/الخسارة | نفس المصدر |
 
 مكوّن `ProfitDelta`:
@@ -1284,7 +1301,7 @@ intervalHours ≥ 24              ⇒ (يوم آخر نجاح عند timeOfDay) 
 ### 9.1 أوامر التحقق
 
 ```powershell
-npm.cmd test           # 28 اختباراً: 23 محرك + 5 تحويل عيار
+npm.cmd test           # 39 اختباراً: 23 محرك + 5 تحويل عيار + 11 إجماليات مالية (totals.test.ts)
 npm.cmd run typecheck  # pricing + api + web
 npm.cmd run build      # إنتاج api + web
 npm.cmd run test:integration  # 142 فحصاً تكاملياً على خادم حي (دورتان)
@@ -1351,7 +1368,7 @@ npm.cmd run test:stress       # فحص حِمل وتزامن على المسار
 6. حدود معدل الطلبات في الذاكرة؛ تُصفَّر عند إعادة تشغيل الخادم ولا تصلح لتعدد النسخ.
 7. المجدول داخل عملية الـAPI؛ تشغيل أكثر من نسخة يؤدي إلى جلب مزدوج ما لم يُدار خارجياً.
 8. لا يوجد مجلد `migrations` بعد: المسار المعتمد هو `db push`، وسكربت `db:migrate` متاح لإنشاء أول ترحيل عند الحاجة؛ `db:reset` مدمّر للبيانات.
-9. `GET /api/bootstrap` يُعيد `version: '0.3.0'` ثابتاً في `app.ts`، ويجب تحديثه يدوياً مع رقم الحزم وتذييل الواجهة عند كل رفع إصدار.
+9. `GET /api/bootstrap` يُعيد `APP_VERSION` (`'0.4.0'`) الثابت في `app.ts`، ويجب تحديثه يدوياً مع رقم الحزم وتذييل الواجهة عند كل رفع إصدار.
 10. أرقام التكلفة/الربح في شاشة البيع مشتقة من `purchaseCostDinar` المحفوظ للصنف، وليست تكلفة استبدال لحظية.
 11. سكربتا `test:integration` و`test:stress` يحتاجان خادماً حياً وقاعدة بيانات؛ لا يعملان في CI معزول بلا تهيئة.
 12. لا إشعارات خارج التطبيق (بريد/رسائل).
@@ -1430,7 +1447,7 @@ Gold/
 |---|---|---|
 | root dev: concurrently | `^10.0.7` | `package.json` |
 | root dev: typescript | `^7.0.2` | `package.json` |
-| api: @gold/pricing | `^0.3.0` | `apps/api/package.json` |
+| api: @gold/pricing | `^0.4.0` | `apps/api/package.json` |
 | api: @prisma/client | `^6.19.3` | `apps/api/package.json` |
 | api: bcryptjs | `^3.0.3` | `apps/api/package.json` |
 | api: cookie-parser | `^1.4.7` | `apps/api/package.json` |
@@ -1448,7 +1465,7 @@ Gold/
 | api dev: prisma | `^6.19.3` | `apps/api/package.json` |
 | api dev: tsup | `^9.0.0` | `apps/api/package.json` |
 | api dev: tsx | `^4.23.15` | `apps/api/package.json` |
-| web: @gold/pricing | `^0.3.0` | `apps/web/package.json` |
+| web: @gold/pricing | `^0.4.0` | `apps/web/package.json` |
 | web: @tanstack/react-query | `^5.107.1` | `apps/web/package.json` |
 | web: clsx | `^2.1.1` | `apps/web/package.json` |
 | web: decimal.js | `^10.6.0` | `apps/web/package.json` |
@@ -1546,7 +1563,7 @@ LOCAL_CURRENCY=LYD
 
 - المستودع: فرع `main` واحد + `origin/main`، بلا وسوم (tags) وبلا `.github`/CI وبلا سكربت إصدار آلي. عند 0.2.1 commitان: `1caba8a release: gold POS v0.2.1` ثم `7d3c407 docs: finalize v0.2.1 system specification and regenerate user manual PDF`.
 - النشر يدوي بالكامل: `npm.cmd install` ⇒ `db:generate` ⇒ `db:push` ⇒ `db:seed` ⇒ `build` ⇒ تشغيل API وخدمة ثابتة للواجهة خلف وكيل.
-- عند رفع الإصدار حدّث **يدوياً** المواقع الستة معاً: `version` في `package.json` الجذر والثلاثة workspaces، `version: '0.3.0'` في `apps/api/src/app.ts`، `الإصدار 0.3.0` في `apps/web/src/layout/AppShell.tsx`، ثم README/CHANGELOG/عناوين المستندات وأعد توليد PDF.
+- عند رفع الإصدار حدّث **يدوياً** المواقع الستة معاً: `version` في `package.json` الجذر والثلاثة workspaces، `APP_VERSION = '0.4.0'` في `apps/api/src/app.ts`، `الإصدار 0.4.0` في `apps/web/src/layout/AppShell.tsx`، ثم README/CHANGELOG/عناوين المستندات وأعد توليد PDF.
 - المتتبَّع في git: الكود والوثائق و`USER_MANUAL.pdf` و`.env.example`. المستبعد: `node_modules/`, `dist/`, `.env`/`.env.*`, `tools/mysql/`, `tools/download/`, `*.log`, `coverage/`, `.vite/`.
 
 ---
@@ -1678,7 +1695,7 @@ const stocktakeLineSchema = z.object({
 ### 14.3 قواعد المبيعات والأسعار الدقيقة
 
 - `GET /sales`: `from/to` تُحلل بـ`new Date` وتُتجاهل إن كانت غير صالحة؛ `sellerId` يُتجاهل إن لم يكن عدداً صحيحاً موجباً؛ `status` غير الصالح ⇒ 422. الترتيب `createdAt desc`. استرجاع القائمة يُسقط `type` من الصنف، بينما `GET /:id` يتضمنه.
-- عند الإنشاء: تُجمع الكميات المطلوبة لكل `itemId` في `Map` لفحص المخزون، لكن سطور `SaleItem` تُحفظ كما أُرسلت. `total = round2(Σ unitPrice × quantity)`؛ `lineTotal = round2(unitPrice × quantity)`. رقم الفاتورة `INV-${padStart(5,'0')}`. `profitValue` يُخزَّن `0` دائماً عند `MANUAL`. `paymentMethodId` إن وُجد يجب أن يكون من نوع `PAYMENT_METHOD`.
+- عند الإنشاء: تُجمع الكميات المطلوبة لكل `itemId` في `Map` لفحص المخزون، لكن سطور `SaleItem` تُحفظ كما أُرسلت. عبر `computeInvoiceTotals`: `unitPrice = round2(unitPrice)`، `lineTotal = round2(unitPrice × quantity)`، `total = Σ lineTotal`، و`unitCostDinar = item.purchaseCostDinar`. رقم الفاتورة `INV-${padStart(5,'0')}`. `profitValue` يُخزَّن `0` دائماً عند `MANUAL`. `paymentMethodId` إن وُجد يجب أن يكون من نوع `PAYMENT_METHOD`.
 - `POST /sales/:id/cancel`: تحديث شرطي `{id,status:COMPLETED}` يمنع الإلغاء المزدوج؛ ثم `increment` لكمية كل سطر وتعيين `AVAILABLE`؛ تدقيق `CANCEL_SALE` بالحالة قبل/بعد والسبب. لا تراجع عن الإلغاء.
 - `GET /prices/table`: `ounce` و`fx` من الاستعلام يقبلان أرقاماً منتهية موجبة فقط وإلا يُتجاهلان؛ عند غياب أي منهما ⇒ `ready:false, table:null` مع `current` و`providers`. مصادر العيارات: `Lookup(KARAT)` النشطة مرتبة بـ`sortOrder`، والبديل `[18,21,24]`. شكل `providers.ounce`: `{mode, configured, docsUrl, autoRefresh, refreshMinutes}`.
 - `POST /prices`: كل حفظ صف جديد؛ `OUNCE` للمالك فقط، `FX` للمالك والبائع. `GET /history` صفحات `{rows,total,page,pageSize}` مع اسم المستخدم.
@@ -1856,7 +1873,7 @@ const stocktakeLineSchema = z.object({
 
 المسارات كما في 7.1. `Protected` يعرض `Splash` أثناء التحميل، ويحوّل إلى `/login` مع `state.from`؛ `OwnerOnly` يعرض «هذه الصفحة للمالك فقط» ووصفها وزر «رجوع»؛ المسار غير المعروف يعرض «الصفحة غير موجودة» وزر «العودة للرئيسية». `/login` إذا كان المستخدم مسجلاً ⇒ تحويل إلى `/`.
 
-**AppShell:** سايدبار ثابت بعرض 268px (`lg:translate-x-0`) يتحول إلى درج منزلق على الشاشات الصغيرة مع طبقة تعتيم `z-40`؛ ترويسة شعار `Au` بتدرّج `#e8cf8a → #c9a227 → #8a6e14` واسم المحل من `settings.shopName` (الافتراضي «محل الذهب») والسطر «نظام تسعير ومخزون الذهب». ترتيب التنقل: الرئيسية، أسعار الذهب، الذهب، المبيعات، المخزون والتقييم، الجرد، التقارير، الإعدادات، المستخدمون، النسخ الاحتياطي (للمالك فقط)، ثم دليل الاستخدام (للجميع). أسفل السايدبار: «آخر تحديث للسعر» بـ`timeAgo` أو «لم يُدخل بعد»، ثم «الإصدار 0.3.0 · جميع الحقوق محفوظة».
+**AppShell:** سايدبار ثابت بعرض 268px (`lg:translate-x-0`) يتحول إلى درج منزلق على الشاشات الصغيرة مع طبقة تعتيم `z-40`؛ ترويسة شعار `Au` بتدرّج `#e8cf8a → #c9a227 → #8a6e14` واسم المحل من `settings.shopName` (الافتراضي «محل الذهب») والسطر «نظام تسعير ومخزون الذهب». ترتيب التنقل: الرئيسية، أسعار الذهب، الذهب، المبيعات، المخزون والتقييم، الجرد، التقارير، الإعدادات، المستخدمون، النسخ الاحتياطي (للمالك فقط)، ثم دليل الاستخدام (للجميع). أسفل السايدبار: «آخر تحديث للسعر» بـ`timeAgo` أو «لم يُدخل بعد»، ثم «الإصدار 0.4.0 · جميع الحقوق محفوظة».
 
 الهيدر لاصق (`sticky top-0`, `bg-bg/85`, `backdrop-blur-md`) يحوي زر القائمة على الجوال، مؤشر «السوق الآن» النابض على الشاشات المتوسطة، شريط «أونصة / صرف / غرام 21» (الأونصة بصيغة `$...`، والصرف برقم، وغرام 21 بتمييز ذهبي؛ `title` شريحتي الأونصة وغرام 21 يحمل `RAW_GOLD_PRICE_NOTE` دون ظهور بصري)، شارة «السعر متقادم» إن لزم، زر تبديل الثيم (شمس/قمر)، وقائمة المستخدم. القائمة تعرض الاسم والمعرّف `@username` وعنصرَي «تغيير كلمة المرور» و«تسجيل الخروج». نافذة تغيير كلمة المرور: الحقول «كلمة المرور الحالية / الجديدة / التأكيد»، تحقق محلي (≥8 وتطابق)، رسائل «كلمتا المرور غير متطابقتين» و«سيتم إنهاء الجلسات الأخرى تلقائياً بعد التغيير»، واستدعاء `POST /auth/change-password`. المحتوى في `<main>` بعرض أقصى 1400px وهامش `px-3 sm:px-5 lg:px-7`.
 
