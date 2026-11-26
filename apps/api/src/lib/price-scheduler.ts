@@ -11,8 +11,32 @@ import { fetchOunceUsd, isGoldApiConfigured } from './goldapi.js';
  * يمكن تغيير الفاصل أو تعطيل التحديث التلقائي عبر GOLD_PRICE_REFRESH_MINUTES.
  */
 
+type RefreshReason = 'startup' | 'schedule' | 'retry';
+
+const RETRY_DELAY_MS = 60_000;
+const MAX_RETRIES = 2;
+
 let timer: ReturnType<typeof setInterval> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retries = 0;
 let inFlight = false;
+
+function clearRetry(): void {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  retries = 0;
+}
+
+function scheduleRetry(): void {
+  if (retryTimer || retries >= MAX_RETRIES) return;
+  retries += 1;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void refreshOnce('retry');
+  }, RETRY_DELAY_MS);
+  retryTimer.unref?.();
+  console.warn(`[price] إعادة المحاولة بعد دقيقة (${retries}/${MAX_RETRIES})`);
+}
 
 export function isAutoRefreshEnabled(): boolean {
   return (
@@ -22,8 +46,9 @@ export function isAutoRefreshEnabled(): boolean {
   );
 }
 
-async function refreshOnce(reason: 'startup' | 'schedule'): Promise<void> {
+async function refreshOnce(reason: RefreshReason): Promise<void> {
   if (inFlight) return;
+  if (reason !== 'retry') clearRetry();
   inFlight = true;
 
   try {
@@ -70,9 +95,11 @@ async function refreshOnce(reason: 'startup' | 'schedule'): Promise<void> {
     });
 
     console.log(`[price] تحديث تلقائي: $${quote.price} (${reason})`);
+    clearRetry();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.warn(`[price] فشل التحديث التلقائي: ${message}`);
+    scheduleRetry();
   } finally {
     inFlight = false;
   }
@@ -95,4 +122,5 @@ export function startPriceScheduler(): void {
 export function stopPriceScheduler(): void {
   if (timer) clearInterval(timer);
   timer = null;
+  clearRetry();
 }
