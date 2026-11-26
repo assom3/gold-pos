@@ -1,5 +1,5 @@
 # Stop portable MySQL cleanly
-$root       = "C:\Users\D047\Gold\tools\mysql"
+$root       = Join-Path $PSScriptRoot "mysql"
 $myini      = Join-Path $root "my.ini"
 $mysqladmin = Join-Path $root "mysql-8.4.0-winx64\bin\mysqladmin.exe"
 

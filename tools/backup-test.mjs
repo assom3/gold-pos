@@ -11,8 +11,15 @@
 import { gunzipSync } from 'node:zlib';
 
 const BASE = (process.env.API_BASE_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
-const OWNER = { username: 'admin', password: 'Admin@2026' };
-const SELLER = { username: 'seller', password: 'Seller@2026' };
+// بيانات الدخول قابلة للتغيير عبر البيئة (QA_OWNER_* / QA_SELLER_*)
+const OWNER = {
+  username: process.env.QA_OWNER_USERNAME || 'admin',
+  password: process.env.QA_OWNER_PASSWORD || 'Admin@2026',
+};
+const SELLER = {
+  username: process.env.QA_SELLER_USERNAME || 'seller',
+  password: process.env.QA_SELLER_PASSWORD || 'Seller@2026',
+};
 
 let passed = 0;
 let failed = 0;

@@ -7,7 +7,7 @@
  * التشغيل: npm.cmd run docs:pdf
  */
 
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -20,7 +20,23 @@ const mdPath = join(root, 'docs', mdName);
 const pdfPath = join(root, 'docs', pdfName);
 const htmlPath = join(root, 'docs', `.${basename(mdName, '.md')}.tmp.html`);
 const pageTitle = process.env.DOCS_TITLE ?? 'دليل استعمال نظام ذهب';
-const edgePath = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+/**
+ * المتصفح المستعمل للطباعة: PDF_BROWSER إن ضُبط، وإلا Edge على Windows،
+ * وإلا Chromium/Chrome على Linux/macOS (مثلاً داخل Codespaces).
+ */
+function findBrowser() {
+  if (process.env.PDF_BROWSER) return process.env.PDF_BROWSER;
+  if (process.platform === 'win32') return 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+  const candidates = [
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ];
+  return candidates.find((p) => existsSync(p)) ?? 'chromium';
+}
+const browserPath = findBrowser();
 
 const md = readFileSync(mdPath, 'utf8');
 
@@ -265,7 +281,7 @@ const profile = join(tmpdir(), `gold-pdf-${process.pid}`);
 mkdirSync(profile, { recursive: true });
 
 const result = spawnSync(
-  edgePath,
+  browserPath,
   [
     '--headless=new',
     '--disable-gpu',
@@ -289,7 +305,7 @@ if (process.env.KEEP_HTML === '1') {
 }
 
 if (result.error) {
-  console.error('تعذر تشغيل Edge:', result.error.message);
+  console.error(`تعذر تشغيل المتصفح (${browserPath}) — اضبط PDF_BROWSER:`, result.error.message);
   process.exit(1);
 }
 
