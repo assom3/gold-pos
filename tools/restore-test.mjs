@@ -69,7 +69,7 @@ function sql(db, query) {
 }
 
 function tableCounts(db) {
-  const tables = sql(db, 'SHOW TABLES').split('\n').filter(Boolean).sort();
+  const tables = sql(db, 'SHOW TABLES').split(/\r?\n/).map((t) => t.trim()).filter(Boolean).sort();
   const counts = {};
   for (const t of tables) counts[t] = Number(sql(db, `SELECT COUNT(*) FROM \`${t}\``));
   return counts;
@@ -102,7 +102,9 @@ try {
   if (!file) throw new Error('no backup file');
 
   const before = tableCounts(source);
-  check('المصدر يحوي جداول النظام', 'Item' in before && 'Sale' in before && 'User' in before);
+  // Windows (lower_case_table_names=1) يُعيد أسماء الجداول صغيرة؛ Linux يُعيدها كما أنشأها Prisma.
+  const sourceTables = Object.keys(before).map((t) => t.toLowerCase());
+  check('المصدر يحوي جداول النظام', ['item', 'sale', 'user'].every((t) => sourceTables.includes(t)));
 
   // 2) الاستعادة إلى قاعدة الاختبار المعزولة (مع نسخة أمان تلقائية من الهدف)
   const restore = spawnSync(process.execPath, [resolve(root, 'tools/restore-db.mjs'), join(work, file), '--yes'], {
