@@ -1,10 +1,12 @@
 import {
+  Decimal,
   computeItemPrice,
-  computeWeights,
+  computeSetValue,
   gramPrice24,
-  gramPriceForKarat,
   PricingError,
   roundToStep,
+  toMoney,
+  toWeight,
   type WeightBasis,
 } from '@gold/pricing';
 import type { FixedBasis, ProfitMode } from './types';
@@ -56,8 +58,6 @@ export function basisFromSettings(deductStone: boolean, deductInlays: boolean): 
   return 'TOTAL';
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
-const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
  * معاينة سعر الصنف قبل الحفظ.
@@ -126,58 +126,43 @@ export function buildItemPreview(
     const components = input.components.filter((c) => c.weight > 0);
     if (components.length === 0) return null;
 
-    let gold = 0;
-    let stone = 0;
-    let basisWeight = 0;
-
-    for (const c of components) {
-      const stonePrice = c.stonePrice !== null && c.stonePrice > 0 ? c.stonePrice : null;
-      const w = computeWeights({
-        totalWeight: c.weight,
-        stoneWeight: c.stoneWeight,
-        inlaysWeight: c.inlaysWeight,
-        basis,
-        stoneHasPrice: stonePrice !== null,
-      });
-      gold += w.basisWeight * gramPriceForKarat(ounceUsd, fxRate, c.karat).toNumber();
-      stone += stonePrice ?? 0;
-      basisWeight += w.basisWeight;
-    }
-
-    const subtotal = gold + stone;
-    // الطقم: كل مكوّن يُحصى قطعة، والأساس GRAM يستعمل مجموع أوزان الأساس للمكوّنات
-    const componentCount = Math.max(1, components.length);
+    // الطقم: حساب عشري دقيق (نفس دالة تقييم المخزون في الخادم)
+    const set = computeSetValue(components, ounceUsd, fxRate, basis);
+    const subtotal = set.goldValue.plus(set.stoneValue);
+    // كل مكوّن يُحصى قطعة، والأساس GRAM يستعمل مجموع أوزان الأساس للمكوّنات
+    const componentCount = Math.max(1, set.pieceCount);
     const profitUnits =
-      profitMode === 'FIXED' ? (fixedBasis === 'GRAM' ? r3(basisWeight) : componentCount) : 1;
+      profitMode === 'FIXED' ? (fixedBasis === 'GRAM' ? toWeight(set.basisWeight) : componentCount) : 1;
+    const value = new Decimal(profitValue || 0);
     const profitAmount =
       profitMode === 'PERCENT'
-        ? (subtotal * profitValue) / 100
+        ? subtotal.times(value).dividedBy(100)
         : profitMode === 'FIXED'
           ? fixedBasis === 'GRAM'
-            ? profitValue * basisWeight
-            : profitValue * componentCount
-          : 0;
-    const before = subtotal + profitAmount;
+            ? value.times(set.basisWeight)
+            : value.times(componentCount)
+          : new Decimal(0);
+    const before = subtotal.plus(profitAmount);
     const final = roundToStep(before, roundingStep).toNumber();
 
     return {
-      gram24: r2(gramPrice24(ounceUsd, fxRate).toNumber()),
+      gram24: toMoney(gramPrice24(ounceUsd, fxRate)),
       gramKarat: null,
       karatFactor: null,
-      basisWeight: r3(basisWeight),
-      goldValue: r2(gold),
-      stoneValue: r2(stone),
-      subtotal: r2(subtotal),
+      basisWeight: toWeight(set.basisWeight),
+      goldValue: toMoney(set.goldValue),
+      stoneValue: toMoney(set.stoneValue),
+      subtotal: toMoney(subtotal),
       profitMode: effectiveMode,
       fixedBasis,
       profitUnits,
       profitInput: valueForCalc,
-      profitAmount: r2(profitAmount),
-      beforeRounding: r2(before),
+      profitAmount: toMoney(profitAmount),
+      beforeRounding: toMoney(before),
       roundingStep,
       finalPrice: final,
       belowCost: cost !== null && final < cost,
-      margin: cost === null ? null : r2(final - cost),
+      margin: cost === null ? null : toMoney(new Decimal(final).minus(cost)),
     };
   } catch (err) {
     if (err instanceof PricingError) return null;

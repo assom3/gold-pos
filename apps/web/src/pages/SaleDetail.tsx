@@ -12,7 +12,7 @@ import {
   UserRound,
   Wallet,
 } from 'lucide-react';
-import { api } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/toast';
 import type { Sale, Setting } from '../lib/types';
@@ -48,7 +48,7 @@ export default function SaleDetail() {
     staleTime: 5 * 60_000,
   });
 
-  const { data: sale, isLoading } = useQuery({
+  const { data: sale, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['sales', saleId],
     queryFn: () => api.get<Sale>(`/sales/${saleId}`),
     enabled: saleId !== null && Number.isInteger(saleId),
@@ -96,6 +96,22 @@ export default function SaleDetail() {
           <Skeleton className="h-[460px] rounded-2xl" />
         </div>
       </div>
+    );
+  }
+
+  // خطأ شبكة أو خادم ليس «غير موجودة»: نعرض السبب مع إعادة المحاولة
+  if (!sale && isError && !(error instanceof ApiError && error.status === 404)) {
+    return (
+      <Card className="mx-auto mt-10 max-w-md text-center">
+        <ReceiptText className="mx-auto size-8 text-danger" />
+        <p className="mt-3 text-sm font-semibold text-text">تعذر تحميل الفاتورة</p>
+        <p className="mt-1 text-xs text-muted">
+          {error instanceof ApiError ? error.displayMessage : 'حدث خطأ غير متوقع'}
+        </p>
+        <Button variant="primary" className="mt-3" onClick={() => void refetch()}>
+          إعادة المحاولة
+        </Button>
+      </Card>
     );
   }
 

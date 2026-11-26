@@ -17,7 +17,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { buildPriceTable } from '@gold/pricing';
+import { buildPriceTable, toMoney } from '@gold/pricing';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useDebounced } from '../lib/use-debounced';
@@ -333,7 +333,8 @@ export default function SaleNew() {
         items: cart.map((l) => ({
           itemId: l.item.id,
           quantity: l.quantity,
-          unitPrice: Number(l.unitPrice) || 0,
+          // نفس تقريب الخادم (Decimal نصف لأعلى) حتى يطابق الإيصالُ الإجماليَ المحفوظ
+          unitPrice: toMoney(Number(l.unitPrice) || 0),
         })),
         paymentMethodId: Number(paymentMethodId),
         customerName: customerName.trim() || null,
