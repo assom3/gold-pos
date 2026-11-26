@@ -1,0 +1,113 @@
+# CI — فحوص تلقائية عند كل push و pull request.
+# لا ينشر التطبيق ولا يعمل كخادم دائم: يبني ويختبر فقط ثم ينتهي.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck · pricing tests · build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Prisma generate
+        run: npm run db:generate
+        env:
+          DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/ci
+      - name: Pricing engine tests
+        run: npm test
+      - name: Typecheck (pricing · api · web)
+        run: npm run typecheck
+      - name: Build (api · web)
+        run: npm run build
+
+  api:
+    name: API integration · financial · stress · backup · restore (MySQL 8.4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    needs: checks
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-only
+          MYSQL_DATABASE: gold_pos_test
+          MYSQL_USER: gold
+          MYSQL_PASSWORD: ci-gold-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-only --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=30 --health-start-period=30s
+    env:
+      # قاعدة اختبار معزولة تُنشأ وتُتلف مع كل تشغيل — لا توجد بيانات حقيقية هنا
+      DATABASE_URL: mysql://gold:ci-gold-only@127.0.0.1:3306/gold_pos_test
+      RESTORE_DATABASE_URL: mysql://gold:ci-gold-only@127.0.0.1:3306/gold_pos_restore_test
+      SESSION_SECRET: ci-only-session-secret-not-used-anywhere-else
+      NODE_ENV: development
+      PORT: 4000
+      GOLD_PRICE_PROVIDER: manual
+      BACKUP_DIR: ${{ github.workspace }}/backups
+      API_BASE_URL: http://127.0.0.1:4000/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Restore-test database
+        run: |
+          mysql --host=127.0.0.1 --protocol=TCP -uroot -pci-root-only -e \
+            "CREATE DATABASE gold_pos_restore_test CHARACTER SET utf8mb4; GRANT ALL ON gold_pos_restore_test.* TO 'gold'@'%';"
+          mysqldump --version
+      - name: Prepare schema + seed
+        run: |
+          npm run db:generate
+          npm run db:push -w @gold/api -- --skip-generate
+          npm run db:seed
+      - name: Build and start API
+        run: |
+          npm run build -w @gold/api
+          nohup npm run start -w @gold/api > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:4000/api/health && exit 0
+            sleep 1
+          done
+          cat api.log; exit 1
+      - name: Integration test
+        run: npm run test:integration
+      - name: Financial & concurrency test
+        run: npm run test:financial
+      - name: Stress test
+        run: npm run test:stress
+        env:
+          WORKERS: 8
+          REQUESTS_PER_WORKER: 25
+      - name: Backup test
+        run: npm run test:backup
+      - name: Restore round-trip test
+        run: npm run test:restore
+      - name: Clean QA rows
+        if: always()
+        run: npm run db:cleanup-qa
+      - name: API log
+        if: always()
+        run: cat api.log || true

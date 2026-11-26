@@ -1,0 +1,55 @@
+# Gold POS — خدمات بيئة التطوير في Codespaces
+#  - db : MySQL 8.4 LTS (نفس إصدار التطوير على Windows)، بيانات دائمة في volume مسمّى
+#  - app: حاوية Node.js التي يعمل فيها VS Code والخادم والواجهة
+#
+# الشبكة: app تشارك شبكة db (network_mode: service:db)، فيصل الخادم إلى MySQL على
+# 127.0.0.1:3306 تماماً كما على Windows. MySQL يستمع على 127.0.0.1 فقط ولا يُنشر أي منفذ له.
+#
+# كلمات المرور هنا للتطوير فقط داخل الـCodespace (لا يمكن الوصول إلى MySQL من خارجه).
+# لتغييرها: أنشئ .devcontainer/.env (مستثنى من git) فيه GOLD_DB_PASSWORD و GOLD_DB_ROOT_PASSWORD
+# قبل أول بناء — MySQL يطبّقها عند تهيئة volume البيانات لأول مرة فقط.
+name: gold-pos
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --bind-address=127.0.0.1
+      - --mysqlx=OFF
+    environment:
+      MYSQL_ROOT_PASSWORD: ${GOLD_DB_ROOT_PASSWORD:-gold-codespaces-root}
+      MYSQL_DATABASE: gold_pos
+      MYSQL_USER: gold
+      MYSQL_PASSWORD: ${GOLD_DB_PASSWORD:-gold-codespaces-dev}
+    volumes:
+      - gold-pos-mysql-data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # ينجح فقط بعد اكتمال التهيئة الأولى (الخادم المؤقت أثناء التهيئة لا يستمع على TCP)
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --protocol=TCP --user=root --password=\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: sleep infinity
+    network_mode: service:db
+    volumes:
+      - ../..:/workspaces:cached
+    environment:
+      GOLD_DB_PASSWORD: ${GOLD_DB_PASSWORD:-gold-codespaces-dev}
+      # توقيت المحل: يحدد «مبيعات اليوم» ومواعيد النسخ الاحتياطي اليومي
+      TZ: ${GOLD_TZ:-Africa/Tripoli}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  gold-pos-mysql-data:
