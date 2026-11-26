@@ -1,4 +1,10 @@
-import { computeWeights, type WeightBasis } from '@gold/pricing';
+import {
+  computeWeights,
+  convertToLocal,
+  purchaseFromGramPrice,
+  sumComponentWeights,
+  type WeightBasis,
+} from '@gold/pricing';
 
 /** استنتاج أساس الاحتساب من خانتَي إعداد المحل (D-08) */
 export function basisFromSettings(deductStone: boolean, deductInlays: boolean): WeightBasis {
@@ -21,25 +27,9 @@ export interface Totals {
   netGoldWeight: number;
 }
 
-/** تجميع أوزان الطقم من مكوناته (D-10) */
+/** تجميع أوزان الطقم من مكوناته (D-10) — بحساب عشري دقيق */
 export function aggregateComponents(components: ComponentInput[]): Totals {
-  let totalWeight = 0;
-  let stoneWeight = 0;
-  let inlaysWeight = 0;
-
-  for (const c of components) {
-    totalWeight += Number(c.weight) || 0;
-    stoneWeight += Number(c.stoneWeight) || 0;
-    inlaysWeight += Number(c.inlaysWeight) || 0;
-  }
-
-  const round3 = (n: number) => Math.round(n * 1000) / 1000;
-  return {
-    totalWeight: round3(totalWeight),
-    stoneWeight: round3(stoneWeight),
-    inlaysWeight: round3(inlaysWeight),
-    netGoldWeight: round3(totalWeight - stoneWeight - inlaysWeight),
-  };
+  return sumComponentWeights(components);
 }
 
 /** وزن الذهب الصافي لقطعة واحدة — مع التحقق من صحة الأوزان */
@@ -54,8 +44,7 @@ export function purchaseCostDinar(
   fxRate: number,
   localCurrency: string,
 ): number {
-  const value = currency === localCurrency ? Number(price) : Number(price) * Number(fxRate);
-  return Math.round(value * 100) / 100;
+  return convertToLocal(price, currency === localCurrency ? 1 : fxRate);
 }
 
 export interface GramPurchaseTotals {
@@ -76,7 +65,6 @@ export function purchaseFromGram(
   localCurrency: string,
 ): GramPurchaseTotals {
   const rate = currency === localCurrency ? 1 : Number(fxRate);
-  const total = Math.round(Number(gramPrice) * Number(netGoldWeight) * 100) / 100;
-  const costDinar = Math.round(total * rate * 100) / 100;
-  return { total, fxRate: rate, costDinar };
+  const calc = purchaseFromGramPrice(gramPrice, netGoldWeight, rate);
+  return { total: calc.total, fxRate: rate, costDinar: calc.costLocal };
 }

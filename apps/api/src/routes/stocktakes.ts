@@ -7,7 +7,8 @@ import { audit } from '../lib/audit.js';
 import { nextSequence } from '../lib/sequence.js';
 import { basisFromSettings } from '../lib/item-math.js';
 import { getCurrentPrices } from '../lib/prices.js';
-import { round2, round3, valueItem } from '../lib/valuation.js';
+import { valueItem } from '../lib/valuation.js';
+import { Decimal, toMoney, toWeight } from '@gold/pricing';
 import { requireRole } from '../auth/middleware.js';
 
 export const stocktakesRouter = Router();
@@ -24,10 +25,9 @@ stocktakesRouter.post(
   ah(async (req, res) => {
     const body = createSchema.parse(req.body);
 
-    const [setting, prices, items] = await Promise.all([
+    const [setting, prices] = await Promise.all([
       prisma.setting.findUnique({ where: { id: 1 } }),
       getCurrentPrices(),
-      prisma.item.findMany({ where: { status: 'AVAILABLE' }, include: { components: true } }),
     ]);
 
     const basis = basisFromSettings(setting?.deductStone ?? true, setting?.deductInlays ?? true);
@@ -44,6 +44,9 @@ stocktakesRouter.post(
         SELECT id FROM Stocktake WHERE status = 'OPEN' LIMIT 1 FOR UPDATE
       `;
       if (open.length > 0) throw badRequest('يوجد جرد مفتوح بالفعل، يجب إغلاقه أولاً');
+
+      // لقطة الأصناف داخل المعاملة نفسها (بعد القفل) حتى لا تُلتقط حالة قديمة قبل بيع متزامن
+      const items = await tx.item.findMany({ where: { status: 'AVAILABLE' }, include: { components: true } });
 
       const created = await tx.stocktake.create({
         data: {
@@ -64,8 +67,8 @@ stocktakesRouter.post(
               stocktakeId: created.id,
               itemId: item.id,
               itemCode: item.code,
-              expectedWeight: round3(Number(item.totalWeight) * item.quantity),
-              valueAtOpen: round2(valuation.value * item.quantity),
+              expectedWeight: toWeight(new Decimal(item.totalWeight.toString()).times(item.quantity)),
+              valueAtOpen: toMoney(new Decimal(valuation.value).times(item.quantity)),
               present: true,
             };
           }),
@@ -159,7 +162,10 @@ stocktakesRouter.patch(
 
     const expected = Number(line.expectedWeight);
     const counted = body.countedWeight === undefined ? (line.countedWeight ? Number(line.countedWeight) : null) : body.countedWeight;
-    const diff = counted === null || counted === undefined ? null : Math.round((counted - expected) * 1000) / 1000;
+    const diff =
+      counted === null || counted === undefined
+        ? null
+        : toWeight(new Decimal(counted).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).minus(expected));
 
     // تعديل الجرد يُسجَّل بالكامل: من عدّل، وماذا كانت القيمة قبل وبعد
     const updated = await prisma.$transaction(async (tx) => {

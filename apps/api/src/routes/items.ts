@@ -7,7 +7,7 @@ import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { nextSequence } from '../lib/sequence.js';
 import { aggregateComponents, basisFromSettings, pieceNetGold, purchaseCostDinar, purchaseFromGram } from '../lib/item-math.js';
-import { computeWeights } from '@gold/pricing';
+import { Decimal, computeWeights, toMoney } from '@gold/pricing';
 import { requireRole } from '../auth/middleware.js';
 
 export const itemsRouter = Router();
@@ -235,9 +235,12 @@ function resolvePurchase(
     return { gramPrice, total: calc.total, currency, fxRate: calc.fxRate, costDinar: calc.costDinar };
   }
 
-  const total = Math.round(Number(body.purchasePrice) * 100) / 100;
+  const total = toMoney(body.purchasePrice ?? 0);
   return {
-    gramPrice: total > 0 && netGoldWeight > 0 ? Math.round((total / netGoldWeight) * 10_000) / 10_000 : null,
+    gramPrice:
+      total > 0 && netGoldWeight > 0
+        ? new Decimal(total).dividedBy(netGoldWeight).toDecimalPlaces(4, Decimal.ROUND_HALF_UP).toNumber()
+        : null,
     total,
     currency,
     fxRate,

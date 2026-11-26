@@ -4,6 +4,7 @@ import { ah, ok, qInt } from '../lib/http.js';
 import { basisFromSettings } from '../lib/item-math.js';
 import { getCurrentPrices } from '../lib/prices.js';
 import { round2, round3, valueItem } from '../lib/valuation.js';
+import { Decimal, toMoney } from '@gold/pricing';
 
 export const reportsRouter = Router();
 
@@ -48,7 +49,8 @@ reportsRouter.get(
       orderBy: { createdAt: 'desc' },
     });
 
-    const total = sales.reduce((s, x) => s + Number(x.total), 0);
+    const totalDec = sales.reduce((acc, x) => acc.plus(x.total.toString()), new Decimal(0));
+    const total = totalDec.toNumber();
 
     const bySeller = new Map<number, { id: number; name: string; count: number; total: number }>();
     const byPayment = new Map<string, { name: string; count: number; total: number }>();
@@ -80,7 +82,7 @@ reportsRouter.get(
     return ok(res, {
       count: sales.length,
       total: round2(total),
-      average: sales.length > 0 ? round2(total / sales.length) : 0,
+      average: sales.length > 0 ? toMoney(totalDec.dividedBy(sales.length)) : 0,
       bySeller: [...bySeller.values()].map((v) => ({ ...v, total: round2(v.total) })),
       byPayment: [...byPayment.values()].map((v) => ({ ...v, total: round2(v.total) })),
       byKarat: [...byKarat.values()].map((v) => ({ ...v, total: round2(v.total), weight: round3(v.weight) })),
@@ -106,14 +108,17 @@ reportsRouter.get(
       orderBy: { id: 'desc' },
     });
 
-    let revenue = 0;
-    let cost = 0;
+    // تجميع عشري دقيق: لا انحراف عائم في مجاميع مالية كبيرة
+    let revenue = new Decimal(0);
+    let cost = new Decimal(0);
 
     const rows = lines.map((line) => {
-      const lineRevenue = Number(line.lineTotal);
-      const lineCost = Number(line.item.purchaseCostDinar) * line.quantity;
-      revenue += lineRevenue;
-      cost += lineCost;
+      const lineRevenue = new Decimal(line.lineTotal.toString());
+      // تكلفة لحظة البيع إن وُجدت، وإلا التكلفة الحالية للصنف (فواتير أقدم من 0.4.0)
+      const unitCost = line.unitCostDinar ?? line.item.purchaseCostDinar;
+      const lineCost = new Decimal(unitCost.toString()).times(line.quantity);
+      revenue = revenue.plus(lineRevenue);
+      cost = cost.plus(lineCost);
       return {
         id: line.id,
         invoiceNo: line.sale.invoiceNo,
@@ -122,17 +127,18 @@ reportsRouter.get(
         name: line.item.name,
         karat: line.item.karat,
         quantity: line.quantity,
-        revenue: round2(lineRevenue),
-        cost: round2(lineCost),
-        profit: round2(lineRevenue - lineCost),
+        revenue: toMoney(lineRevenue),
+        cost: toMoney(lineCost),
+        profit: toMoney(lineRevenue.minus(lineCost)),
       };
     });
 
+    const profit = revenue.minus(cost);
     return ok(res, {
-      revenue: round2(revenue),
-      cost: round2(cost),
-      profit: round2(revenue - cost),
-      marginPercent: revenue > 0 ? round2(((revenue - cost) / revenue) * 100) : 0,
+      revenue: toMoney(revenue),
+      cost: toMoney(cost),
+      profit: toMoney(profit),
+      marginPercent: revenue.gt(0) ? toMoney(profit.dividedBy(revenue).times(100)) : 0,
       rows,
     });
   }),

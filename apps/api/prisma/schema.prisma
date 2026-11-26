@@ -299,6 +299,8 @@ model SaleItem {
   quantity  Int     @default(1)
   unitPrice Decimal @db.Decimal(14, 2)
   lineTotal Decimal @db.Decimal(14, 2)
+  // لقطة تكلفة الوحدة بالعملة المحلية لحظة البيع (null للفواتير الأقدم من 0.4.0)
+  unitCostDinar Decimal? @db.Decimal(14, 2)
 
   @@index([saleId])
   @@index([itemId])

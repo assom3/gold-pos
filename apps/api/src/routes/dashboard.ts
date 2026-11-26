@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../db.js';
 import { ah, ok } from '../lib/http.js';
 import { getCurrentPrices } from '../lib/prices.js';
-import { buildPriceTable } from '@gold/pricing';
+import { buildPriceTable, toWeight } from '@gold/pricing';
 import { getBackupSummary } from '../lib/backup.js';
 
 export const dashboardRouter = Router();
@@ -41,7 +41,7 @@ dashboardRouter.get(
       prisma.item.aggregate({
         where: { status: 'AVAILABLE' },
         _count: true,
-        _sum: { quantity: true, totalWeight: true, netGoldWeight: true },
+        _sum: { quantity: true },
       }),
       prisma.item.count({ where: { status: 'SOLD' } }),
       prisma.sale.findMany({
@@ -58,6 +58,13 @@ dashboardRouter.get(
       // حالة النسخ الاحتياطي للمالك فقط
       req.user?.role === 'OWNER' ? getBackupSummary() : Promise.resolve(null),
     ]);
+
+    // الوزن مخزّن للوحدة الواحدة؛ الصنف بكمية N يزن N × وزن الوحدة (كما في تقييم المخزون والجرد)
+    const [weights] = await prisma.$queryRaw<Array<{ totalWeight: unknown; goldWeight: unknown }>>`
+      SELECT COALESCE(SUM(totalWeight * quantity), 0) AS totalWeight,
+             COALESCE(SUM(netGoldWeight * quantity), 0) AS goldWeight
+      FROM Item WHERE status = 'AVAILABLE'
+    `;
 
     const karatList = karats.map((k) => Number(k.value)).filter((k) => Number.isFinite(k) && k > 0);
 
@@ -82,8 +89,8 @@ dashboardRouter.get(
       inventory: {
         items: availableItems._count,
         units: availableItems._sum.quantity ?? 0,
-        totalWeight: Number(availableItems._sum.totalWeight ?? 0),
-        goldWeight: Number(availableItems._sum.netGoldWeight ?? 0),
+        totalWeight: toWeight(String(weights?.totalWeight ?? 0)),
+        goldWeight: toWeight(String(weights?.goldWeight ?? 0)),
         soldItems,
       },
       recentSales,

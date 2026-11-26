@@ -195,17 +195,7 @@ export const originGuard: RequestHandler = (req, _res, next) => {
   if (!origin) return next(); // نفس الأصل أو أدوات CLI
   if (origin === 'null') return next(badRequest('أصل الطلب غير مسموح.'));
 
-  const allowed = new Set(
-    process.env.NODE_ENV === 'production'
-      ? [process.env.APP_ORIGIN ?? 'http://localhost:5173']
-      : [
-          process.env.APP_ORIGIN ?? 'http://localhost:5173',
-          `http://localhost:${process.env.PORT ?? 4000}`,
-          `http://127.0.0.1:${process.env.PORT ?? 4000}`,
-          'http://localhost:5173',
-          'http://127.0.0.1:5173',
-        ],
-  );
+  const allowed = new Set(config.allowedOrigins);
   if (!allowed.has(origin)) return next(badRequest('أصل الطلب غير مسموح.'));
   return next();
 };
