@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,12 +43,20 @@ function parseDatabaseUrl(url) {
   };
 }
 
+/** mysqldump: المتغير ثم MySQL المحمول داخل المشروع (Windows) ثم PATH (Linux / Codespaces) */
 function findMysqldump() {
-  const configured = process.env.MYSQLDUMP_PATH;
+  const configured = process.env.MYSQLDUMP_PATH || process.env.BACKUP_MYSQLDUMP_PATH;
   if (configured) return configured;
 
-  const portable = resolve(root, 'tools/mysql/mysql-8.4.0-winx64/bin/mysqldump.exe');
-  if (existsSync(portable)) return portable;
+  const exe = process.platform === 'win32' ? 'mysqldump.exe' : 'mysqldump';
+  const mysqlRoot = resolve(root, 'tools/mysql');
+  if (existsSync(mysqlRoot)) {
+    for (const entry of readdirSync(mysqlRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith('mysql-')) continue;
+      const candidate = join(mysqlRoot, entry.name, 'bin', exe);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
 
   return 'mysqldump';
 }
@@ -61,17 +69,16 @@ function stamp() {
 
 const db = parseDatabaseUrl(readDatabaseUrl());
 const mysqldump = findMysqldump();
+// ملف إعدادات MySQL المحمول (Windows) اختياري؛ على Linux/Codespaces لا يوجد ولا حاجة له
 const defaultsFile = resolve(root, 'tools/mysql/my.ini');
-if (!existsSync(defaultsFile)) {
-  throw new Error(`لم أجد ملف الإعدادات: ${defaultsFile}`);
-}
+const defaultsArgs = existsSync(defaultsFile) ? [`--defaults-file=${defaultsFile}`] : [];
 
-const backupDir = resolve(root, 'backups');
+const backupDir = process.env.BACKUP_DIR ? resolve(process.env.BACKUP_DIR) : resolve(root, 'backups');
 mkdirSync(backupDir, { recursive: true });
 const outputFile = resolve(backupDir, `gold_pos-${stamp()}.sql`);
 
 const args = [
-  `--defaults-file=${defaultsFile}`,
+  ...defaultsArgs,
   `--user=${db.user}`,
   `--host=${db.host}`,
   `--port=${db.port}`,
@@ -91,7 +98,13 @@ const result = spawnSync(mysqldump, args, {
   windowsHide: true,
 });
 
-if (result.error) throw result.error;
+if (result.error) {
+  if (result.error.code === 'ENOENT') {
+    console.error('✗ أداة mysqldump غير موجودة. ثبّت عميل MySQL أو اضبط MYSQLDUMP_PATH.');
+    process.exit(1);
+  }
+  throw result.error;
+}
 if (result.status !== 0) {
   process.stderr.write(result.stderr || result.stdout || `فشل mysqldump برمز ${result.status}\n`);
   process.exit(result.status ?? 1);

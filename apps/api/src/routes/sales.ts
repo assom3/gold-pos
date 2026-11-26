@@ -7,6 +7,7 @@ import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { nextSequence } from '../lib/sequence.js';
 import { requireRole } from '../auth/middleware.js';
+import { computeInvoiceTotals } from '@gold/pricing';
 
 export const salesRouter = Router();
 
@@ -16,7 +17,11 @@ const createSchema = z.object({
       z.object({
         itemId: z.number().int().positive(),
         quantity: z.number().int().min(1).max(9999).default(1),
-        unitPrice: z.number().positive('سعر البيع يجب أن يكون أكبر من صفر'),
+        // يُقرَّب لخانتين على الخادم (Decimal(14,2)) — الحد الأعلى يمنع تجاوز سعة العمود
+        unitPrice: z
+          .number()
+          .positive('سعر البيع يجب أن يكون أكبر من صفر')
+          .max(1_000_000_000, 'سعر البيع أكبر من المسموح'),
       }),
     )
     .min(1, 'الفاتورة يجب أن تحتوي على صنف واحد على الأقل'),
@@ -130,7 +135,14 @@ salesRouter.post(
         }
       }
 
-      const total = Math.round(body.items.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) * 100) / 100;
+      // حساب عشري دقيق: سعر الوحدة يُقرَّب لخانتين، السطر = وحدة × كمية، والإجمالي = مجموع السطور
+      const totals = computeInvoiceTotals(body.items);
+      if (totals.lines.some((l) => l.unitPrice <= 0)) {
+        throw badRequest('سعر البيع يجب أن يكون أكبر من صفر');
+      }
+      const total = totals.total;
+      // لقطة تكلفة الوحدة وقت البيع — تقرير الأرباح لا يتأثر بتعديل الصنف لاحقاً
+      const costById = new Map(items.map((it) => [it.id, it.purchaseCostDinar]));
 
       const seq = await nextSequence(tx, 'INVOICE');
       const invoiceNo = `INV-${String(seq).padStart(5, '0')}`;
@@ -168,11 +180,12 @@ salesRouter.post(
           customerPhone: body.customerPhone ?? null,
           createdAt: now,
           items: {
-            create: body.items.map((l) => ({
+            create: body.items.map((l, i) => ({
               itemId: l.itemId,
               quantity: l.quantity,
-              unitPrice: l.unitPrice,
-              lineTotal: Math.round(l.unitPrice * l.quantity * 100) / 100,
+              unitPrice: totals.lines[i]!.unitPrice,
+              lineTotal: totals.lines[i]!.lineTotal,
+              unitCostDinar: costById.get(l.itemId) ?? null,
             })),
           },
         },

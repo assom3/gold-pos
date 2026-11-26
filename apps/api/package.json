@@ -1,6 +1,6 @@
 {
   "name": "@gold/api",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -18,7 +18,7 @@
     "db:reset": "prisma db push --force-reset --skip-generate && tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@gold/pricing": "^0.3.0",
+    "@gold/pricing": "^0.4.0",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",

@@ -21,6 +21,8 @@ import { backupsRouter } from './routes/backups.js';
 import { ah, ok } from './lib/http.js';
 import { prisma } from './db.js';
 
+export const APP_VERSION = '0.4.0';
+
 export function createApp() {
   const app = express();
 
@@ -30,12 +32,9 @@ export function createApp() {
   app.set('trust proxy', config.TRUST_PROXY);
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
-  const allowedOrigins = config.isProd
-    ? [config.APP_ORIGIN]
-    : [config.APP_ORIGIN, 'http://localhost:5173', 'http://127.0.0.1:5173'];
   app.use(
     cors({
-      origin: allowedOrigins,
+      origin: config.allowedOrigins,
       credentials: true,
     }),
   );
@@ -66,7 +65,7 @@ export function createApp() {
       const authed = Boolean(req.user);
       return ok(res, {
         initialized: Boolean(setting) && users > 0,
-        version: '0.3.0',
+        version: APP_VERSION,
         ...(authed
           ? { shopName: setting?.shopName ?? null, currency: setting?.currency ?? 'LYD' }
           : {}),

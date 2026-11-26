@@ -44,7 +44,48 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+const isProd = parsed.data.NODE_ENV === 'production';
+
+// قيم المثال الموثّقة لا تصلح للإنتاج — نرفض التشغيل بدل العمل بإعداد غير آمن
+const PLACEHOLDER_SECRETS = ['change-me', 'replace-with', 'your-secret', 'codespaces-dev-only'];
+if (isProd && PLACEHOLDER_SECRETS.some((p) => parsed.data.SESSION_SECRET.toLowerCase().includes(p))) {
+  console.error('✗ SESSION_SECRET ما زال قيمة المثال. ضع قيمة عشوائية طويلة قبل التشغيل في الإنتاج.');
+  process.exit(1);
+}
+
+/**
+ * عناوين GitHub Codespaces المُعاد توجيهها (https://<name>-<port>.<domain>).
+ * تُضاف تلقائياً في بيئة التطوير فقط عندما تكون متغيرات Codespaces موجودة.
+ */
+export function codespacesOrigin(port: number | string, env: NodeJS.ProcessEnv = process.env): string | null {
+  const name = env.CODESPACE_NAME;
+  const domain = env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
+  if (!name || !domain) return null;
+  return `https://${name}-${port}.${domain}`;
+}
+
+/** الأصول المسموح لها بالطلبات المعدِّلة وبـ CORS مع الكوكي — مصدر واحد للتطبيق كله */
+function buildAllowedOrigins(): string[] {
+  if (isProd) return [parsed.data!.APP_ORIGIN];
+  const port = parsed.data!.PORT;
+  const webPort = process.env.WEB_PORT ?? '5173';
+  return [
+    ...new Set(
+      [
+        parsed.data!.APP_ORIGIN,
+        `http://localhost:${webPort}`,
+        `http://127.0.0.1:${webPort}`,
+        `http://localhost:${port}`,
+        `http://127.0.0.1:${port}`,
+        codespacesOrigin(webPort),
+        codespacesOrigin(port),
+      ].filter((o): o is string => Boolean(o)),
+    ),
+  ];
+}
+
 export const config = {
   ...parsed.data,
-  isProd: parsed.data.NODE_ENV === 'production',
+  isProd,
+  allowedOrigins: buildAllowedOrigins(),
 };

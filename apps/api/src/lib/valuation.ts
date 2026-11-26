@@ -1,4 +1,12 @@
-import { computeWeights, gramPriceForKarat, type WeightBasis } from '@gold/pricing';
+import {
+  Decimal,
+  computeSetValue,
+  computeWeights,
+  gramPriceForKarat,
+  toMoney,
+  toWeight,
+  type WeightBasis,
+} from '@gold/pricing';
 
 export interface ValuatableComponent {
   karat: number;
@@ -53,51 +61,45 @@ export function valueItem(
   const basis = item.weightBasis ?? settingBasis;
 
   if (item.type === 'SET' && item.components && item.components.length > 0) {
-    let gold = 0;
-    let stone = 0;
-    let basisWeight = 0;
-    let netGold = 0;
-
-    for (const c of item.components) {
-      const stonePrice = c.stonePrice === null || c.stonePrice === undefined ? null : n(c.stonePrice);
-      const w = computeWeights({
-        totalWeight: n(c.weight),
+    // كل مكوّن بعياره ووزن أساسه، بحساب عشري دقيق (نفس دالة معاينة الواجهة)
+    const set = computeSetValue(
+      item.components.map((c) => ({
+        karat: c.karat,
+        weight: n(c.weight),
         stoneWeight: n(c.stoneWeight),
         inlaysWeight: n(c.inlaysWeight),
-        basis,
-        stoneHasPrice: stonePrice !== null && stonePrice > 0,
-      });
-      const gram = gramPriceForKarat(ounceUsd, fxRate, c.karat).toNumber();
-      gold += w.basisWeight * gram;
-      stone += stonePrice ?? 0;
-      basisWeight += w.basisWeight;
-      netGold += w.netGold;
-    }
-
+        stonePrice: c.stonePrice === null || c.stonePrice === undefined ? null : n(c.stonePrice),
+      })),
+      ounceUsd,
+      fxRate,
+      basis,
+    );
     return {
-      goldValue: round2(gold),
-      stoneValue: round2(stone),
-      value: round2(gold + stone),
-      basisWeight: round3(basisWeight),
-      netGoldWeight: round3(netGold),
+      goldValue: toMoney(set.goldValue),
+      stoneValue: toMoney(set.stoneValue),
+      value: toMoney(set.goldValue.plus(set.stoneValue)),
+      basisWeight: toWeight(set.basisWeight),
+      netGoldWeight: toWeight(set.netGoldWeight),
     };
   }
 
   const stonePrice = item.stonePrice === null || item.stonePrice === undefined ? null : n(item.stonePrice);
+  const hasPrice = stonePrice !== null && stonePrice > 0;
   const w = computeWeights({
     totalWeight: n(item.totalWeight),
     stoneWeight: n(item.stoneWeight),
     inlaysWeight: n(item.inlaysWeight),
     basis,
-    stoneHasPrice: stonePrice !== null && stonePrice > 0,
+    stoneHasPrice: hasPrice,
   });
-  const gram = gramPriceForKarat(ounceUsd, fxRate, item.karat).toNumber();
-  const gold = w.basisWeight * gram;
+  const gold = new Decimal(w.basisWeight).times(gramPriceForKarat(ounceUsd, fxRate, item.karat));
+  // نفس منطق computeItemPrice: السعر الخاص يُضاف فقط إذا كان موجباً
+  const stone = new Decimal(hasPrice ? stonePrice! : 0);
 
   return {
-    goldValue: round2(gold),
-    stoneValue: round2(stonePrice ?? 0),
-    value: round2(gold + (stonePrice ?? 0)),
+    goldValue: toMoney(gold),
+    stoneValue: toMoney(stone),
+    value: toMoney(gold.plus(stone)),
     basisWeight: w.basisWeight,
     netGoldWeight: w.netGold,
   };

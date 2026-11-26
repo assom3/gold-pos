@@ -11,8 +11,15 @@
 import { gunzipSync } from 'node:zlib';
 
 const BASE = (process.env.API_BASE_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
-const OWNER = { username: 'admin', password: 'Admin@2026' };
-const SELLER = { username: 'seller', password: 'Seller@2026' };
+// بيانات الدخول قابلة للتغيير عبر البيئة (QA_OWNER_* / QA_SELLER_*)
+const OWNER = {
+  username: process.env.QA_OWNER_USERNAME || 'admin',
+  password: process.env.QA_OWNER_PASSWORD || 'Admin@2026',
+};
+const SELLER = {
+  username: process.env.QA_SELLER_USERNAME || 'seller',
+  password: process.env.QA_SELLER_PASSWORD || 'Seller@2026',
+};
 
 let passed = 0;
 let failed = 0;
@@ -156,6 +163,27 @@ try {
     for (const row of list.data.runs) {
       if (!existingIds.has(row.id) && row.id !== createdId) await call(owner, 'DELETE', `/backups/${row.id}`);
     }
+  });
+
+  await check('نسخ متتالية سريعة: أسماء ملفات مختلفة، وحذف إحداها لا يحذف ملف غيرها', async () => {
+    // قاعدة صغيرة ⇒ mysqldump أسرع من ثانية؛ كانت النسخ في نفس الثانية تتشارك ملفاً واحداً
+    const ids = [];
+    for (let i = 0; i < 4; i += 1) {
+      const r = await call(owner, 'POST', '/backups/run', {});
+      assert(r.status === 201, `run ${i} → ${r.status}`);
+      const row = r.data.runs.find((x) => !existingIds.has(x.id) && x.id !== createdId && !ids.includes(x.id));
+      assert(row, 'لم يظهر سجل جديد');
+      ids.push(row.id);
+    }
+    const list = await call(owner, 'GET', '/backups');
+    const rows = list.data.runs.filter((x) => ids.includes(x.id));
+    const names = rows.map((x) => x.fileName);
+    assert(new Set(names).size === names.length, `أسماء مكررة: ${names.join(', ')}`);
+    // حذف النسخ الإضافية يجب ألا يمس ملف النسخة الأولى
+    for (const id of ids) await call(owner, 'DELETE', `/backups/${id}`);
+    const after = await call(owner, 'GET', '/backups');
+    const first = after.data.runs.find((x) => x.id === createdId);
+    assert(first && first.fileExists === true, 'ملف النسخة الأولى حُذف مع غيرها');
   });
 
   console.log('\nالرئيسية');

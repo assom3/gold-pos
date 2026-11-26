@@ -105,7 +105,10 @@ function sessionTokenFrom(headers) {
 async function login() {
   const res = await apiFetch('/auth/login', {
     method: 'POST',
-    body: { username: 'admin', password: 'Admin@2026' },
+    body: {
+      username: process.env.QA_OWNER_USERNAME || 'admin',
+      password: process.env.QA_OWNER_PASSWORD || 'Admin@2026',
+    },
   });
   if (!res.ok) {
     throw new Error(`login failed: HTTP ${res.status} ${JSON.stringify(res.error ?? res.payload)}`);

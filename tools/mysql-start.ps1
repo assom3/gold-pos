@@ -1,5 +1,5 @@
 # Start portable MySQL
-$root    = "C:\Users\D047\Gold\tools\mysql"
+$root    = Join-Path $PSScriptRoot "mysql"
 $myini   = Join-Path $root "my.ini"
 $mysqld  = Join-Path $root "mysql-8.4.0-winx64\bin\mysqld.exe"
 

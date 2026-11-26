@@ -12,7 +12,7 @@ import {
   TriangleAlert,
   Wallet,
 } from 'lucide-react';
-import { api, qs } from '../lib/api';
+import { ApiError, api, qs } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/toast';
 import { fmtMoney, fmtNum, fmtWeight, COMPONENT_KIND_LABEL, PURCHASE_STATUS_LABEL } from '../lib/format';
@@ -27,6 +27,7 @@ import type {
   Setting,
 } from '../lib/types';
 import { basisFromSettings } from '../lib/pricing-preview';
+import { Decimal, purchaseFromGramPrice, sumComponentWeights, toMoney } from '@gold/pricing';
 import {
   Badge,
   Button,
@@ -194,7 +195,13 @@ export default function ItemForm() {
     staleTime: 0,
   });
 
-  const { data: existing, isLoading: loadingItem } = useQuery({
+  const {
+    data: existing,
+    isLoading: loadingItem,
+    isError: itemError,
+    error: itemErrorValue,
+    refetch: refetchItem,
+  } = useQuery({
     queryKey: ['items', itemId],
     queryFn: () => api.get<Item>(`/items/${itemId}`),
     enabled: isEdit,
@@ -303,24 +310,13 @@ export default function ItemForm() {
 
   /* ── ملخص الأوزان ── */
   const totals = useMemo(() => {
-    if (form.type === 'PIECE') {
-      return {
-        total: num(form.totalWeight),
-        stone: num(form.stoneWeight),
-        inlays: num(form.inlaysWeight),
-        net: Math.round((num(form.totalWeight) - num(form.stoneWeight) - num(form.inlaysWeight)) * 1000) / 1000,
-      };
-    }
-    let total = 0;
-    let stone = 0;
-    let inlays = 0;
-    for (const c of components) {
-      total += num(c.weight);
-      stone += num(c.stoneWeight);
-      inlays += num(c.inlaysWeight);
-    }
-    const r3 = (n: number) => Math.round(n * 1000) / 1000;
-    return { total: r3(total), stone: r3(stone), inlays: r3(inlays), net: r3(total - stone - inlays) };
+    // حساب عشري دقيق للأوزان (نفس دالة الخادم)، مع تجاهل القيم غير الصالحة أثناء الكتابة
+    const w = sumComponentWeights(
+      form.type === 'PIECE'
+        ? [{ weight: num(form.totalWeight), stoneWeight: num(form.stoneWeight), inlaysWeight: num(form.inlaysWeight) }]
+        : components.map((c) => ({ weight: num(c.weight), stoneWeight: num(c.stoneWeight), inlaysWeight: num(c.inlaysWeight) })),
+    );
+    return { total: w.totalWeight, stone: w.stoneWeight, inlays: w.inlaysWeight, net: w.netGoldWeight };
   }, [form, components]);
 
   const basis = settings
@@ -332,13 +328,14 @@ export default function ItemForm() {
    * إجمالي القطعة = سعر الغرام × وزن الذهب الصافي، ثم يُحوّل للعملة المحلية بسعر صرف يوم الشراء.
    */
   const purchaseCalc = useMemo(() => {
-    const r2 = (n: number) => Math.round(n * 100) / 100;
+    // حساب عشري دقيق مطابق للخادم (80.25 × 1.14 = 91.49 وليس 91.48)
     const weight = Math.max(0, totals.net);
-    const gramPrice = num(form.purchaseGramPrice);
-    const unitTotal = r2(gramPrice * weight);
+    const gramPrice = Math.max(0, num(form.purchaseGramPrice));
     const rate = form.purchaseCurrency === localCurrency ? 1 : num(form.purchaseFxRate);
-    const unitCost = rate > 0 ? r2(unitTotal * rate) : null;
-    const quantity = Math.max(1, num(form.quantity) || 1);
+    const calc = purchaseFromGramPrice(gramPrice, weight, rate > 0 ? rate : 1);
+    const unitTotal = calc.total;
+    const unitCost = rate > 0 ? calc.costLocal : null;
+    const quantity = Math.max(1, Math.floor(num(form.quantity)) || 1);
     return {
       weight,
       gramPrice,
@@ -346,8 +343,8 @@ export default function ItemForm() {
       rate,
       unitCost,
       quantity,
-      batchTotal: r2(unitTotal * quantity),
-      batchCost: unitCost === null ? null : r2(unitCost * quantity),
+      batchTotal: toMoney(new Decimal(unitTotal).times(quantity)),
+      batchCost: unitCost === null ? null : toMoney(new Decimal(unitCost).times(quantity)),
     };
   }, [totals.net, form.purchaseGramPrice, form.purchaseCurrency, form.purchaseFxRate, form.quantity, localCurrency]);
 
@@ -410,6 +407,7 @@ export default function ItemForm() {
         next.totalWeight = 'وزن الحجر والفصوص يجب أن يكون أقل من الوزن الإجمالي';
       }
       if (num(form.quantity) < 1) next.quantity = 'الكمية قطعة واحدة على الأقل';
+      else if (!Number.isInteger(num(form.quantity))) next.quantity = 'الكمية يجب أن تكون عدداً صحيحاً';
       if (num(form.quantity) > 1 && !form.confirmSameWeight) {
         next.quantity = 'يجب تأكيد أن جميع القطع بنفس الوزن والمواصفات';
       }
@@ -515,6 +513,35 @@ export default function ItemForm() {
           <Skeleton className="h-[420px] rounded-2xl" />
         </div>
       </div>
+    );
+  }
+
+  if (isEdit && !loadingItem && !existing && itemError && !(itemErrorValue instanceof ApiError && itemErrorValue.status === 404)) {
+    return (
+      <Card className="mx-auto mt-10 max-w-md text-center">
+        <TriangleAlert className="mx-auto size-8 text-danger" />
+        <p className="mt-3 text-sm font-semibold text-text">تعذر تحميل الصنف</p>
+        <p className="mt-1 text-xs text-muted">
+          {itemErrorValue instanceof ApiError ? itemErrorValue.displayMessage : 'حدث خطأ غير متوقع'}
+        </p>
+        <Button variant="primary" className="mt-4" onClick={() => void refetchItem()}>
+          إعادة المحاولة
+        </Button>
+      </Card>
+    );
+  }
+
+  // البائع لا يضيف أصنافاً إذا منعه إعداد المحل (الخادم يرفض أيضاً) — حتى لو فتح الرابط مباشرة
+  if (!isEdit && !isOwner && settings && settings.sellerCanAddItems === false) {
+    return (
+      <Card className="mx-auto mt-10 max-w-md text-center">
+        <TriangleAlert className="mx-auto size-8 text-warning" />
+        <p className="mt-3 text-sm font-semibold text-text">إضافة الذهب غير متاحة للبائع</p>
+        <p className="mt-1 text-xs text-muted">المالك أوقف إضافة القطع للبائع من الإعدادات.</p>
+        <Button variant="primary" className="mt-4" onClick={() => navigate('/items')}>
+          العودة إلى الذهب
+        </Button>
+      </Card>
     );
   }
 

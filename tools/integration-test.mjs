@@ -17,9 +17,16 @@ import { performance } from 'node:perf_hooks';
 const BASE = (process.env.API_BASE_URL || 'http://localhost:4000/api').replace(/\/+$/, '');
 const ROUNDS = readPositiveInt(process.env.ROUNDS, 2);
 const COOKIE_NAME = 'gold_session';
+// بيانات الدخول قابلة للتغيير عبر البيئة (QA_OWNER_* / QA_SELLER_*) — الافتراضي حسابات seed للتطوير
 const CREDENTIALS = {
-  owner: { username: 'admin', password: 'Admin@2026' },
-  seller: { username: 'seller', password: 'Seller@2026' },
+  owner: {
+    username: process.env.QA_OWNER_USERNAME || 'admin',
+    password: process.env.QA_OWNER_PASSWORD || 'Admin@2026',
+  },
+  seller: {
+    username: process.env.QA_SELLER_USERNAME || 'seller',
+    password: process.env.QA_SELLER_PASSWORD || 'Seller@2026',
+  },
 };
 const RUN_ID = `QA-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
@@ -268,7 +275,7 @@ async function runRound(round) {
       const owner = await apiFetch('/auth/me', { token: ctx.owner.token });
       expectStatus(owner, [200], 'GET /auth/me (owner)');
       equal(owner.data?.role, 'OWNER', 'owner /auth/me role');
-      equal(owner.data?.username, 'admin', 'owner /auth/me username');
+      equal(owner.data?.username, CREDENTIALS.owner.username, 'owner /auth/me username');
       const seller = await apiFetch('/auth/me', { token: ctx.seller.token });
       expectStatus(seller, [200], 'GET /auth/me (seller)');
       equal(seller.data?.role, 'SELLER', 'seller /auth/me role');
@@ -894,8 +901,8 @@ async function runRound(round) {
       const owner = await apiFetch('/users', { token: ctx.owner.token });
       expectStatus(owner, [200], 'GET /users (owner)');
       assert(Array.isArray(owner.data), 'users list must be an array');
-      assert(owner.data.some((u) => u.username === 'admin' && u.role === 'OWNER'), 'owner admin missing from users list');
-      assert(owner.data.some((u) => u.username === 'seller' && u.role === 'SELLER'), 'seller missing from users list');
+      assert(owner.data.some((u) => u.username === CREDENTIALS.owner.username && u.role === 'OWNER'), 'owner admin missing from users list');
+      assert(owner.data.some((u) => u.username === CREDENTIALS.seller.username && u.role === 'SELLER'), 'seller missing from users list');
 
       const seller = await apiFetch('/users', { token: ctx.seller.token });
       expectForbidden(seller, 'seller GET /users');

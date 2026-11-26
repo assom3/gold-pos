@@ -148,7 +148,7 @@ export function AppShell() {
               {priceView?.current.ounce ? timeAgo(priceView.current.ounce.at) : 'لم يُدخل بعد'}
             </p>
           </div>
-          <p className="px-1 text-[10px] leading-4 text-muted">الإصدار 0.3.0 · جميع الحقوق محفوظة</p>
+          <p className="px-1 text-[10px] leading-4 text-muted">الإصدار 0.4.0 · جميع الحقوق محفوظة</p>
         </div>
       </aside>
 

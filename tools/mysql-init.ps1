@@ -1,7 +1,7 @@
 # MySQL portable bootstrap (runs once)
 $ErrorActionPreference = 'Stop'
 
-$root    = "C:\Users\D047\Gold\tools\mysql"
+$root    = Join-Path $PSScriptRoot "mysql"
 $basedir = Join-Path $root "mysql-8.4.0-winx64"
 $datadir = Join-Path $root "data"
 $myini   = Join-Path $root "my.ini"

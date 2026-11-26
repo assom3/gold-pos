@@ -82,6 +82,23 @@ function stamp(d = new Date()): string {
   return `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
 }
 
+/**
+ * اسم ملف غير مستعمل بالصيغة gold_pos-YYYYMMDD-HHMMSS.sql.gz.
+ * نسختان في نفس الثانية (قاعدة صغيرة ⇒ mysqldump أسرع من ثانية) كانتا تكتبان نفس الملف،
+ * فيشير سجلّان إلى ملف واحد ويحذفه حذفُ أحدهما أو الاحتفاظ. نتقدّم ثانية حتى نجد اسماً حراً
+ * لا يوجد على القرص ولا في سجل BackupRun، مع إبقاء الصيغة كما هي (يتحقق منها filePathFor).
+ * التسلسل مضمون داخل العملية بعلم running.
+ */
+async function uniqueFileName(dir: string, now: Date = new Date()): Promise<string> {
+  for (let i = 0; i < 3600; i += 1) {
+    const name = `gold_pos-${stamp(new Date(now.getTime() + i * 1000))}.sql.gz`;
+    if (existsSync(join(dir, name)) || existsSync(join(dir, `${name}.partial`))) continue;
+    const used = await prisma.backupRun.findFirst({ where: { fileName: name }, select: { id: true } });
+    if (!used) return name;
+  }
+  throw conflict('تعذر إيجاد اسم ملف متاح للنسخة الاحتياطية');
+}
+
 /* ═══════════════════════ الإعدادات والجدولة ═══════════════════════ */
 
 export async function getBackupSetting(): Promise<BackupSetting> {
@@ -226,7 +243,16 @@ export async function runBackup(trigger: BackupTrigger, userId: number | null = 
     throw err;
   }
   const dir = backupDir();
-  const fileName = `gold_pos-${stamp()}.sql.gz`;
+  let fileName: string;
+  try {
+    fileName = await uniqueFileName(dir);
+  } catch (err) {
+    await prisma.backupRun
+      .update({ where: { id: run.id }, data: { status: 'FAILED', finishedAt: new Date(), error: 'تعذر إيجاد اسم ملف متاح' } })
+      .catch(() => undefined);
+    running = false;
+    throw err;
+  }
   const finalPath = join(dir, fileName);
   const partialPath = `${finalPath}.partial`;
 
