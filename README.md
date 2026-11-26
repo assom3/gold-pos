@@ -135,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\mysql-stop.ps1
 | `npm.cmd run db:cleanup-qa` | حذف بيانات الاختبار (`QA-`) المتبقية بعد الفحوص |
 | `npm.cmd run db:backup` | نسخة احتياطية SQL مؤقتة في `backups/` من سطر الأوامر |
 | `npm.cmd run db:restore -- <ملف> --yes` | استعادة القاعدة من `.sql` / `.sql.gz` (مع نسخة أمان تلقائية) |
-| `npm.cmd run test:backup` | فحص نظام النسخ الاحتياطي على خادم حي (16 فحصاً) |
+| `npm.cmd run test:backup` | فحص نظام النسخ الاحتياطي على خادم حي (17 فحصاً) |
 | `npm.cmd run docs:pdf` | تحديث `docs/USER_MANUAL.pdf` من دليل Markdown عند الحاجة |
 | `npm.cmd run docs:pdf:spec` | تحديث `docs/SYSTEM_SPECIFICATION.pdf` من المواصفات الكاملة |
 | `npm.cmd run db:generate` | توليد Prisma Client |
@@ -187,7 +187,7 @@ Gold/
 │  ├─ mysql-stop.ps1
 │  ├─ backup-db.mjs         نسخة SQL من سطر الأوامر
 │  ├─ restore-db.mjs        استعادة من نسخة (.sql / .sql.gz)
-│  ├─ backup-test.mjs       فحص النسخ الاحتياطي (16 فحصاً)
+│  ├─ backup-test.mjs       فحص النسخ الاحتياطي (17 فحصاً)
 │  ├─ integration-test.mjs  فحص API تكاملي (71 فحصاً لكل جولة)
 │  └─ stress-test.mjs       فحص حِمل وتزامن
 └─ docs/

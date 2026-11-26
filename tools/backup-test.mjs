@@ -165,6 +165,27 @@ try {
     }
   });
 
+  await check('نسخ متتالية سريعة: أسماء ملفات مختلفة، وحذف إحداها لا يحذف ملف غيرها', async () => {
+    // قاعدة صغيرة ⇒ mysqldump أسرع من ثانية؛ كانت النسخ في نفس الثانية تتشارك ملفاً واحداً
+    const ids = [];
+    for (let i = 0; i < 4; i += 1) {
+      const r = await call(owner, 'POST', '/backups/run', {});
+      assert(r.status === 201, `run ${i} → ${r.status}`);
+      const row = r.data.runs.find((x) => !existingIds.has(x.id) && x.id !== createdId && !ids.includes(x.id));
+      assert(row, 'لم يظهر سجل جديد');
+      ids.push(row.id);
+    }
+    const list = await call(owner, 'GET', '/backups');
+    const rows = list.data.runs.filter((x) => ids.includes(x.id));
+    const names = rows.map((x) => x.fileName);
+    assert(new Set(names).size === names.length, `أسماء مكررة: ${names.join(', ')}`);
+    // حذف النسخ الإضافية يجب ألا يمس ملف النسخة الأولى
+    for (const id of ids) await call(owner, 'DELETE', `/backups/${id}`);
+    const after = await call(owner, 'GET', '/backups');
+    const first = after.data.runs.find((x) => x.id === createdId);
+    assert(first && first.fileExists === true, 'ملف النسخة الأولى حُذف مع غيرها');
+  });
+
   console.log('\nالرئيسية');
   await check('المالك يرى ملخص النسخ، والبائع لا', async () => {
     const o = await call(owner, 'GET', '/dashboard');

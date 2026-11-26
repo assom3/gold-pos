@@ -219,7 +219,7 @@ Gold/
 | `npm.cmd run db:cleanup-qa` | حذف بيانات الاختبار التي تحمل بادئة `QA-` |
 | `npm.cmd run db:backup` | نسخة احتياطية SQL مؤقتة في `backups/` باسم بتاريخ الوقت (سطر أوامر، خارج نظام الجدولة) |
 | `npm.cmd run db:restore -- <ملف> --yes` | استعادة قاعدة البيانات من `.sql` أو `.sql.gz` بعد إنشاء نسخة أمان `pre-restore-*` تلقائياً |
-| `npm.cmd run test:backup` | فحص نظام النسخ الاحتياطي على خادم حي (16 فحصاً) |
+| `npm.cmd run test:backup` | فحص نظام النسخ الاحتياطي على خادم حي (17 فحصاً) |
 | `npm.cmd run docs:pdf` | تحديث `docs/USER_MANUAL.pdf` من دليل Markdown عند الحاجة |
 | `npm.cmd run docs:pdf:spec` | تحديث `docs/SYSTEM_SPECIFICATION.pdf` من هذا المستند |
 | `npm.cmd run db:generate` | توليد Prisma Client |
