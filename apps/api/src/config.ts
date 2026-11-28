@@ -25,6 +25,18 @@ const schema = z.object({
 
   LOCAL_CURRENCY: z.string().default('LYD'),
 
+  /** Fulus.ly — المزوّد الوحيد لأسعار الصرف (كاش USD/EUR + شهادات المصارف). التوثيق: https://fulus.ly/docs */
+  FULUS_BASE_URL: z.string().default('https://fulus.ly/api/v1'),
+  /** التوكن يبقى في الخادم فقط. بدونه يتعطل الجلب التلقائي وتبقى الإدخالات اليدوية. */
+  FULUS_API_TOKEN: z.string().optional(),
+  /** فاصل المزامنة بالدقائق (الأدنى 1). يُرفع تلقائياً إن لم تكفِ حصة الباقة اليومية. */
+  FULUS_REFRESH_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
+  /** حد الطلبات اليومي (يتجاوز المستنتَج من الباقة): Free=1, Basic=24, Pro=10000 */
+  FULUS_DAILY_LIMIT: z.coerce.number().int().min(1).optional(),
+  FULUS_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  /** أدنى فاصل بين مزامنتين يدويتين (حماية الحصة) */
+  FULUS_MANUAL_SYNC_GAP_MS: z.coerce.number().int().min(0).default(60000),
+
   /** مجلد النسخ الاحتياطية (افتراضياً backups/ في جذر المشروع) */
   BACKUP_DIR: z.string().optional(),
   /** مجلد إضافي تُنسخ إليه كل نسخة (قرص خارجي / مجلد سحابي) — اختياري */

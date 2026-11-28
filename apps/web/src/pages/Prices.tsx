@@ -30,6 +30,7 @@ import {
   Tabs,
 } from '../components/ui/primitives';
 import { DataTable, Pagination, type Column } from '../components/ui/data-table';
+import { FxRatesPanel } from '../components/FxRatesPanel';
 
 type HistoryFilter = 'ALL' | 'OUNCE' | 'FX';
 
@@ -275,7 +276,7 @@ export default function Prices() {
               label="سعر الصرف (العملة المحلية مقابل الدولار)"
               hint={
                 current?.fx
-                  ? `الحالي: ${fmtMoney(current.fx.value)} · ${current.fx.userName} · ${timeAgo(current.fx.at)}`
+                  ? `الحالي: ${fmtMoney(current.fx.value)} · ${current.fx.source === 'API' ? 'Fulus تلقائي' : `يدوي · ${current.fx.userName}`} · ${timeAgo(current.fx.at)}${current.fxMode === 'AUTO' ? ' — حفظ قيمة هنا يحوّله إلى يدوي' : ''}`
                   : 'لم يُدخل سعر الصرف بعد'
               }
             >
@@ -496,6 +497,8 @@ export default function Prices() {
           />
         </div>
       </Card>
+
+      <FxRatesPanel />
 
       <PriceHistorySection currency={currency} />
     </div>

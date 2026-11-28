@@ -72,9 +72,64 @@ export interface PriceSnapshot {
   userName: string;
 }
 
+export interface FxActive {
+  value: number;
+  source: 'FULUS' | 'MANUAL';
+  at: string;
+  sourceAt: string | null;
+}
+
+export interface FxChequeSnapshot {
+  value: number;
+  source: 'FULUS' | 'MANUAL';
+  at: string;
+  bank: string | null;
+  bankNameAr: string | null;
+}
+
+export interface FxRateView {
+  key: string;
+  currency: string;
+  category: 'CASH' | 'BANK' | 'CHEQUE';
+  bank: string | null;
+  bankNameAr: string | null;
+  bankNameEn: string | null;
+  mode: 'AUTO' | 'MANUAL';
+  active: FxActive | null;
+  auto: { value: number; fetchedAt: string; sourceAt: string | null } | null;
+  manual: { value: number; at: string } | null;
+  unavailable: string | null;
+}
+
+export interface FxSyncStatus {
+  configured: boolean;
+  plan: 'FREE' | 'BASIC' | 'PRO' | null;
+  dailyLimit: number | null;
+  requestsToday: number;
+  configuredIntervalMinutes: number;
+  effectiveIntervalMinutes: number;
+  supportsConfiguredInterval: boolean;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  lastErrorKind: string | null;
+  failures: number;
+  nextAttemptAt: string | null;
+  stale: boolean;
+  staleHours: number;
+}
+
+export interface FxOverview {
+  rates: FxRateView[];
+  status: FxSyncStatus;
+}
+
 export interface CurrentPrices {
   ounce: PriceSnapshot | null;
   fx: PriceSnapshot | null;
+  fxMode?: 'AUTO' | 'MANUAL';
+  fxEur?: FxActive | null;
+  fxCheque?: FxChequeSnapshot | null;
   stale: boolean;
   staleHours: number;
   ageHours: number | null;

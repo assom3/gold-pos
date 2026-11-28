@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { codespacesOrigin, config } from './config.js';
 import { isConnectionError, markDbUnhealthy, prisma, waitForDb } from './db.js';
 import { startPriceScheduler, stopPriceScheduler } from './lib/price-scheduler.js';
+import { startFxScheduler, stopFxScheduler } from './lib/fx-sync.js';
 import { startBackupScheduler, stopBackupScheduler } from './lib/backup.js';
 
 import { findAccountsWithDefaultPasswords } from './lib/default-credentials.js';
@@ -42,12 +43,14 @@ const server = app.listen(config.PORT, () => {
   console.log(`     البيئة: ${config.NODE_ENV}`);
   console.log(`     العملة المحلية: ${config.LOCAL_CURRENCY}\n`);
   startPriceScheduler();
+  startFxScheduler();
   void startBackupScheduler();
 });
 
 async function shutdown(signal: string) {
   console.log(`\n${signal} — إغلاق...`);
   stopPriceScheduler();
+  stopFxScheduler();
   stopBackupScheduler();
   server.close(async () => {
     await prisma.$disconnect();
