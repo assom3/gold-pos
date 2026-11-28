@@ -241,3 +241,78 @@
     color: #000;
   }
 }
+
+/* ══════════════ حقول النماذج: ثبات الشكل على كل المتصفحات ══════════════ */
+:root {
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* التاريخ والوقت: متصفحات الهاتف (iOS/Android) تعطيها عرضاً داخلياً وتخرجها من الإطار */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'],
+input[type='month'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: start;
+  line-height: 1.5;
+  background-clip: padding-box;
+}
+input[type='date']::-webkit-date-and-time-value,
+input[type='time']::-webkit-date-and-time-value,
+input[type='datetime-local']::-webkit-date-and-time-value,
+input[type='month']::-webkit-date-and-time-value {
+  text-align: start;
+  min-height: 1.5em;
+  margin: 0;
+}
+input[type='date']::-webkit-datetime-edit,
+input[type='time']::-webkit-datetime-edit {
+  padding: 0;
+}
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
+  opacity: 0.65;
+  cursor: pointer;
+  margin: 0;
+}
+input[type='date']:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+
+/* iOS يكبّر الصفحة عند التركيز على حقل خطه أقل من 16px، فنثبّته على الهاتف */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* منع أي تمرير أفقي للصفحة على الهاتف */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* عناصر الشبكة لا تتمدد فوق عرض الحاوية بسبب جدول/نص طويل بداخلها */
+.grid > * {
+  min-width: 0;
+}
+
+/* شرائط أفقية قابلة للتمرير (التبويبات): بلا شريط تمرير ظاهر */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

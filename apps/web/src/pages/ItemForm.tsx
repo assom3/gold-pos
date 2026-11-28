@@ -753,7 +753,7 @@ export default function ItemForm() {
                 description="الوزن الإجمالي يشمل الذهب والحجر والفصوص. وزن الذهب الصافي يُحسب تلقائياً."
                 action={<Badge tone="info">{basisLabel(basis)}</Badge>}
               />
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
                 <Field label="الوزن الإجمالي (غرام)" required error={errors.totalWeight}>
                   <NumberInput
                     value={form.totalWeight}
@@ -870,7 +870,7 @@ export default function ItemForm() {
               description="أدخل سعر الغرام الذي اشتريت به، ثم سعر صرف يوم الشراء. يُحسب الإجمالي بالعملة المحلية تلقائياً."
               action={<Wallet className="size-4 text-muted" />}
             />
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Field
                 label="سعر الغرام"
                 required
@@ -930,7 +930,7 @@ export default function ItemForm() {
                   className="ltr-nums"
                 />
               </Field>
-              <div className="grid gap-2 sm:col-span-2 lg:col-span-3 sm:grid-cols-3">
+              <div className="grid gap-2 sm:col-span-2 xl:col-span-3 sm:grid-cols-3">
                 <div className="flex items-center justify-between rounded-xl border border-border bg-surface2/50 px-3.5 py-2">
                   <span className="text-xs font-medium text-muted">إجمالي القطعة</span>
                   <span className="text-sm font-semibold tabular-nums text-text">
@@ -1013,7 +1013,7 @@ export default function ItemForm() {
         </fieldset>
 
         {/* ملخص الشراء */}
-        <aside className="order-first lg:order-none">
+        <aside>
           <div className="space-y-3 lg:sticky lg:top-[84px]">
             {canSeeCost ? (
             <Card className="relative overflow-hidden">
@@ -1080,7 +1080,7 @@ export default function ItemForm() {
 
       {/* شريط حفظ للموبايل */}
       {!readOnly ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-surface/95 px-4 py-2.5 backdrop-blur lg:hidden">
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               {canSeeCost ? (
