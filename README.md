@@ -122,7 +122,9 @@ powershell -ExecutionPolicy Bypass -File .\tools\mysql-stop.ps1
 
 > `dev:lan` يختار عنوان IPv4 للشبكة تلقائياً (أو `LAN_IP`) ويشغّل Vite على `0.0.0.0` مع ضبط `APP_ORIGIN` للـAPI. استعمله داخل الشبكة المحلية فقط، ولا تفتح المنفذ للإنترنت.
 
-> `npm.cmd run dev` يستدعي `predev` ← `tools/ensure-db.mjs`. إن كان المنفذ 3306 مفتوحاً يخرج فوراً، وإن كان مغلقاً يشغّل MySQL المحمول كعملية منفصلة (detached) ثم ينتظر جاهزيته. لا يوجد فحص دوري ولا إعادة تشغيل كل بضع دقائق.
+> `npm.cmd run dev` يستدعي `predev` ← `tools/ensure-db.mjs`. إن كان المنفذ 3306 مفتوحاً يخرج فوراً، وإلا يشغّل **مشرف MySQL** (`tools/mysql-supervisor.mjs`) عبر WMI كي لا يتبع الطرفية، والمشرف يعيد تشغيل `mysqld` تلقائياً إن توقف (دون أي فحص دوري). التفاصيل في [docs/DB_RELIABILITY.md](docs/DB_RELIABILITY.md).
+
+> **تشغيل MySQL كخدمة Windows (اختياري، يبدأ مع الجهاز):** من PowerShell كمسؤول: `powershell -ExecutionPolicy Bypass -File .	oolsmysql-service.ps1`
 
 ### الأوامر المتاحة
 
@@ -132,6 +134,8 @@ powershell -ExecutionPolicy Bypass -File .\tools\mysql-stop.ps1
 | `npm.cmd run dev:lan` | نفس `dev` لكن متاح لجهاز آخر على الشبكة المحلية (يطبع رابط LAN) |
 | `npm.cmd run dev:api` | الخادم فقط على 4000 مع ضمان تشغيل MySQL أولاً |
 | `npm.cmd run dev:web` | الواجهة فقط على 5173 |
+| `npm.cmd run test:db-recovery` | يقتل MySQL فعلياً ويتحقق من التعافي ومنع تكرار الفواتير (على API موصول بقاعدة اختبار فقط) |
+| `npm.cmd run db:sync` | مزامنة مخطط القاعدة تلقائياً (إضافي فقط + نسخة احتياطية)؛ يعمل ضمن `dev` فلا حاجة لـ`db:push` اليدوي عند تحديث الكود |
 | `npm.cmd run db:ensure` | التحقق من MySQL وتشغيله فقط إن كان متوقفاً (idempotent) |
 | `npm.cmd run build` | بناء الإنتاج للخادم والواجهة |
 | `npm.cmd run typecheck` | فحص أنواع الحزم الثلاث |
@@ -191,7 +195,11 @@ Gold/
 │  ├─ codespaces-setup.sh   تهيئة Linux/Codespaces الآمنة
 │  ├─ financial-test.mjs    فحص الدقة المالية والتزامن
 │  ├─ restore-test.mjs      فحص النسخ والاستعادة على قاعدة معزولة
-│  ├─ ensure-db.mjs        ضمان تشغيل MySQL قبل dev (عملية منفصلة)
+│  ├─ ensure-db.mjs        ضمان تشغيل MySQL قبل dev (عبر المشرف)
+│  ├─ db-sync.mjs           مزامنة المخطط تلقائياً (إضافي فقط) ضمن dev
+│  ├─ mysql-supervisor.mjs  مشرف يعيد تشغيل mysqld عند توقفه
+│  ├─ mysql-service.ps1     تثبيت MySQL كخدمة Windows (اختياري)
+│  ├─ db-recovery-test.mjs  فحص تعافي الاتصال بقتل MySQL فعلياً
 │  ├─ dev-lan.mjs          تشغيل التطوير للوصول من الشبكة المحلية
 │  ├─ mysql-init.ps1
 │  ├─ mysql-start.ps1

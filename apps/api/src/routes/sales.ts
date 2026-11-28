@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
-import { prisma } from '../db.js';
+import { prisma, runTransaction } from '../db.js';
 import { ah, ok, paging } from '../lib/http.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
@@ -37,6 +37,8 @@ const createSchema = z.object({
   roundingStep: z.union([z.literal(0), z.literal(5), z.literal(10)]).nullable().optional(),
   fxMode: z.enum(['CASH', 'CHEQUE']).nullable().optional(),
   fxRate: z.number().positive().max(10_000).nullable().optional(),
+  // مفتاح يولّده المتصفح لكل محاولة بيع: يمنع تكرار الفاتورة إن أُعيد الطلب بعد انقطاع الاتصال
+  requestId: z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/).optional(),
 });
 
 salesRouter.get(
@@ -109,7 +111,19 @@ salesRouter.post(
   ah(async (req, res) => {
     const body = createSchema.parse(req.body);
 
-    const sale = await prisma.$transaction(async (tx) => {
+    const saleInclude = {
+      seller: { select: { id: true, name: true } },
+      items: { include: { item: { select: { code: true, name: true, karat: true, totalWeight: true } } } },
+      paymentMethod: true,
+    } satisfies Prisma.SaleInclude;
+
+    const createOnce = () => runTransaction(async (tx) => {
+      // نفس المفتاح = نفس البيع: نعيد الفاتورة المحفوظة ولا ننقص المخزون مرة ثانية
+      if (body.requestId) {
+        const dup = await tx.sale.findUnique({ where: { clientRequestId: body.requestId }, include: saleInclude });
+        if (dup) return dup;
+      }
+
       // تجميع الكميات المطلوبة لكل صنف (باش ما يتباعش نفس الصنف مرتين فالفاتورة)
       const requested = new Map<number, number>();
       for (const line of body.items) {
@@ -179,6 +193,7 @@ salesRouter.post(
           customerName: body.customerName ?? null,
           customerPhone: body.customerPhone ?? null,
           createdAt: now,
+          clientRequestId: body.requestId ?? null,
           items: {
             create: body.items.map((l, i) => ({
               itemId: l.itemId,
@@ -189,11 +204,7 @@ salesRouter.post(
             })),
           },
         },
-        include: {
-          seller: { select: { id: true, name: true } },
-          items: { include: { item: { select: { code: true, name: true, karat: true, totalWeight: true } } } },
-          paymentMethod: true,
-        },
+        include: saleInclude,
       });
 
       await audit(
@@ -208,7 +219,21 @@ salesRouter.post(
       );
 
       return created;
-    });
+    }, { retryOnDisconnect: Boolean(body.requestId) });
+
+    let sale;
+    try {
+      sale = await createOnce();
+    } catch (err) {
+      // سباق نادر: طلبان بنفس المفتاح في اللحظة نفسها — الثاني يعيد فاتورة الأول
+      const raced =
+        body.requestId &&
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002' &&
+        JSON.stringify(err.meta ?? {}).includes('clientRequestId');
+      if (!raced) throw err;
+      sale = await prisma.sale.findUniqueOrThrow({ where: { clientRequestId: body.requestId! }, include: saleInclude });
+    }
 
     return ok(res, sale, 201);
   }),
@@ -227,7 +252,7 @@ salesRouter.post(
 
     const { reason } = cancelSchema.parse(req.body);
 
-    const sale = await prisma.$transaction(async (tx) => {
+    const sale = await runTransaction(async (tx) => {
       const existing = await tx.sale.findUnique({ where: { id }, include: { items: true } });
       if (!existing) throw notFound('الفاتورة غير موجودة');
 
@@ -281,7 +306,7 @@ salesRouter.post(
       );
 
       return updated;
-    });
+    }, { retryOnDisconnect: true });
 
     return ok(res, sale);
   }),
