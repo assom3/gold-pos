@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../db.js';
+import { prisma, runTransaction } from '../db.js';
 import { ah, ok } from '../lib/http.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
@@ -34,7 +34,7 @@ stocktakesRouter.post(
     const ounce = prices.ounce?.value ?? 0;
     const fx = prices.fx?.value ?? 0;
 
-    const stocktake = await prisma.$transaction(async (tx) => {
+    const stocktake = await runTransaction(async (tx) => {
       // أخذ العدّاد أولاً يقفل صفه، فيتسلسل فتح الجردين المتزامنين
       // ويرى الثاني الجرد المفتوح من الأول قبل أن يُنشئ جرداً آخر.
       const seq = await nextSequence(tx, 'STOCKTAKE_REF');
@@ -168,7 +168,7 @@ stocktakesRouter.patch(
         : toWeight(new Decimal(counted).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).minus(expected));
 
     // تعديل الجرد يُسجَّل بالكامل: من عدّل، وماذا كانت القيمة قبل وبعد
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await runTransaction(async (tx) => {
       // نقفل صف الجرد ثم نعيد فحص حالته: يمنع تعديل سطر أثناء إغلاق الجرد من طلب متزامن (BR-14)
       const locked = await tx.$queryRaw<Array<{ status: string }>>`
         SELECT status FROM Stocktake WHERE id = ${id} FOR UPDATE
@@ -224,7 +224,7 @@ stocktakesRouter.post(
     if (!stocktake) throw notFound('الجرد غير موجود');
     if (stocktake.status === 'CLOSED') throw badRequest('الجرد مغلق مسبقاً');
 
-    const closed = await prisma.$transaction(async (tx) => {
+    const closed = await runTransaction(async (tx) => {
       // تحديث شرطي: يمنع الإغلاق المزدوج من طلبين متزامنين
       const changed = await tx.stocktake.updateMany({
         where: { id, status: 'OPEN' },

@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { AppError, badRequest } from '../lib/errors.js';
 import { config } from '../config.js';
 import { PricingError } from '@gold/pricing';
+import { ensureDbReady, isConnectionError, markDbUnhealthy } from '../db.js';
 
 /**
  * كل رسالة تصل للمستخدم هنا عربية ومختصرة.
@@ -140,6 +141,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   }
 
   // 3) أخطاء قاعدة البيانات المعروفة
+  if (isConnectionError(err)) markDbUnhealthy(err);
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     const mapped = prismaMessage(err);
     console.error(`[db:${err.code}] [${requestId}] ${req.method} ${req.originalUrl}`);
@@ -149,7 +151,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   }
 
   // 4) تعذر الاتصال بقاعدة البيانات / أخطاء تشغيل Prisma
-  if (looksLikeConnectionError(err)) {
+  if (looksLikeConnectionError(err) || isConnectionError(err)) {
     console.error(`[db:connection] [${requestId}] ${req.method} ${req.originalUrl}`);
     console.error((err as Error).message);
     send(
@@ -198,4 +200,25 @@ export const originGuard: RequestHandler = (req, _res, next) => {
   const allowed = new Set(config.allowedOrigins);
   if (!allowed.has(origin)) return next(badRequest('أصل الطلب غير مسموح.'));
   return next();
+};
+
+/**
+ * حارس القاعدة: إن كان الاتصال معلَّماً منقطعاً ننتظر عودته (حتى 20 ثانية) قبل معالجة الطلب،
+ * فتمرّ إعادة تشغيل MySQL القصيرة دون أخطاء ظاهرة للمستخدم.
+ */
+export const dbGuard: RequestHandler = (req, _res, next) => {
+  if (req.path === '/health') return next();
+  ensureDbReady().then(
+    (ready) =>
+      ready
+        ? next()
+        : next(
+            new AppError(
+              503,
+              'DATABASE_UNAVAILABLE',
+              'قاعدة البيانات غير متاحة الآن. أعد المحاولة بعد لحظات، لم يُحفظ شيء.',
+            ),
+          ),
+    next,
+  );
 };

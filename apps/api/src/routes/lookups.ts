@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { LookupKind } from '@prisma/client';
-import { prisma } from '../db.js';
+import { prisma, runTransaction } from '../db.js';
 import { ah, ok } from '../lib/http.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
@@ -109,7 +109,7 @@ lookupsRouter.patch(
       body.value = String(k);
     }
 
-    const row = await prisma.$transaction(async (tx) => {
+    const row = await runTransaction(async (tx) => {
       const updated = await tx.lookup.update({ where: { id }, data: body });
       // اسم المصنّع يُنسخ نصاً داخل الصنف (للتقارير والبحث) — نُبقيه مطابقاً عند إعادة التسمية
       if (existing.kind === 'MANUFACTURER' && body.value !== undefined && body.value !== existing.value) {

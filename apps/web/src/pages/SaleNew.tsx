@@ -61,6 +61,13 @@ interface CartLine {
 
 type RoundingStep = 0 | 5 | 10;
 
+/** مفتاح فريد لمحاولة بيع واحدة (يمنع تكرار الفاتورة عند إعادة الإرسال) */
+function newRequestId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 function valueOf(value: number | ''): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
@@ -327,6 +334,8 @@ export default function SaleNew() {
     setCart((list) => list.map((l) => (l.item.id === id ? { ...l, unitPrice: value, autoPrice } : l)));
   }
 
+  const requestIdRef = useRef<string>(newRequestId());
+
   const createSale = useMutation({
     mutationFn: () =>
       api.post<Sale>('/sales', {
@@ -345,8 +354,11 @@ export default function SaleNew() {
         roundingStep,
         fxMode,
         fxRate: activeFx > 0 ? activeFx : null,
+        // نفس المفتاح عند إعادة الإرسال بعد خطأ شبكة/قاعدة، فلا تتكرر الفاتورة
+        requestId: requestIdRef.current,
       }),
     onSuccess: async (sale) => {
+      requestIdRef.current = newRequestId();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['items'] }),
         queryClient.invalidateQueries({ queryKey: ['sales'] }),

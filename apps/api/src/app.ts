@@ -5,7 +5,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { config } from './config.js';
 import { attachUser, requireAuth, requireRole } from './auth/middleware.js';
-import { errorHandler, notFoundHandler, originGuard } from './middleware/error.js';
+import { dbGuard, errorHandler, notFoundHandler, originGuard } from './middleware/error.js';
 import { authRouter } from './routes/auth.js';
 import { usersRouter } from './routes/users.js';
 import { lookupsRouter } from './routes/lookups.js';
@@ -19,7 +19,7 @@ import { reportsRouter } from './routes/reports.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { backupsRouter } from './routes/backups.js';
 import { ah, ok } from './lib/http.js';
-import { prisma } from './db.js';
+import { dbStatus, ensureDbReady, prisma } from './db.js';
 
 export const APP_VERSION = '0.4.0';
 
@@ -41,6 +41,7 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(originGuard);
+  app.use('/api', dbGuard);
   app.use(attachUser);
 
   // بيانات الفواتير والعملاء لا تُخزَّن في أي كاش وسيط أو متصفح
@@ -51,6 +52,16 @@ export function createApp() {
   });
 
   app.get('/api/health', (_req, res) => ok(res, { ok: true, time: new Date().toISOString() }));
+
+  /** فحص فعلي للقاعدة (يحاول إعادة الاتصال أولاً) — للمراقبة والاختبار */
+  app.get(
+    '/api/health/db',
+    ah(async (_req, res) => {
+      const ready = await ensureDbReady(5_000);
+      const status = dbStatus();
+      res.status(ready ? 200 : 503).json({ data: { ok: ready, ...status } });
+    }),
+  );
 
   /** فحص جاهزية النظام للواجهة (هل القاعدة متصلة؟ هل الأسعار مضبوطة؟) */
   app.get(

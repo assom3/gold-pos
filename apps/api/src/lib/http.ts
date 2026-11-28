@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { readWithRetry } from '../db.js';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 /** تحويل Prisma.Decimal و Date إلى قيم JSON آمنة */
@@ -22,7 +23,10 @@ export function ok<T>(res: Response, data: T, status = 200) {
 /** غلاف للأخطاء غير المتزامنة (Express 5 كيديرها وحدو، ولكن صريح أوضح) */
 export function ah(fn: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler {
   return (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch(next);
+    // الطلبات القرائية آمنة للتكرار: عند انقطاع القاعدة ننتظر عودتها ونعيد التنفيذ تلقائياً.
+    const safe = req.method === 'GET' || req.method === 'HEAD';
+    const run = safe ? readWithRetry(() => Promise.resolve(fn(req, res, next))) : Promise.resolve(fn(req, res, next));
+    run.catch(next);
   };
 }
 

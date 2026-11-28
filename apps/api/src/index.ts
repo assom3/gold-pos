@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { codespacesOrigin, config } from './config.js';
-import { prisma } from './db.js';
+import { isConnectionError, markDbUnhealthy, prisma, waitForDb } from './db.js';
 import { startPriceScheduler, stopPriceScheduler } from './lib/price-scheduler.js';
 import { startBackupScheduler, stopBackupScheduler } from './lib/backup.js';
 
@@ -24,6 +24,11 @@ async function checkDefaultCredentials(): Promise<void> {
     process.exit(1);
   }
   console.warn(`  ⚠ الحسابات (${list}) تستعمل كلمة مرور التطوير الافتراضية — للتطوير فقط. غيّرها من «المستخدمون» قبل أي بيانات حقيقية.`);
+}
+
+// ننتظر القاعدة قليلاً عند الإقلاع (قد يبدأ الـAPI قبل MySQL مباشرة)
+if (!(await waitForDb(30_000))) {
+  console.warn('⚠ قاعدة البيانات غير متاحة بعد 30 ثانية — الـAPI يعمل وسيعيد الاتصال تلقائياً عند عودتها.');
 }
 
 await checkDefaultCredentials();
@@ -55,5 +60,17 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 process.on('unhandledRejection', (reason) => {
+  if (isConnectionError(reason)) markDbUnhealthy(reason);
   console.error('[unhandledRejection]', reason);
+});
+
+// انقطاع القاعدة لا يُسقط الخادم؛ أي استثناء آخر غير متوقع يُسجَّل ثم نُغلق بأمان.
+process.on('uncaughtException', (err) => {
+  if (isConnectionError(err)) {
+    markDbUnhealthy(err);
+    console.error('[uncaughtException:db]', err.message);
+    return;
+  }
+  console.error('[uncaughtException]', err);
+  void shutdown('uncaughtException');
 });

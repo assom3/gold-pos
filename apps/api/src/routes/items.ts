@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma, type ComponentKind, type ItemType, type Role } from '@prisma/client';
-import { prisma } from '../db.js';
+import { prisma, runTransaction } from '../db.js';
 import { ah, ok, paging } from '../lib/http.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
@@ -397,7 +397,7 @@ itemsRouter.post(
       resolveLookupId(body.countryId, 'COUNTRY', 'بلد المنشأ'),
     ]);
 
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await runTransaction(async (tx) => {
       // في النمط التلقائي الخادم هو من يحدد الكود دائماً،
       // حتى لا يُحفظ كود معاينة قديم أو مكرر أرسله العميل.
       const code =
@@ -505,7 +505,7 @@ itemsRouter.patch(
       resolveLookupId(body.countryId, 'COUNTRY', 'بلد المنشأ'),
     ]);
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await runTransaction(async (tx) => {
       // قفل صف الصنف وإعادة فحص حالته: يمنع تعديله بالتزامن مع عملية بيع تُنهيه
       const locked = await tx.$queryRaw<Array<{ status: string }>>`SELECT status FROM Item WHERE id = ${id} FOR UPDATE`;
       if (locked[0]?.status !== 'AVAILABLE') throw badRequest('لا يمكن تعديل صنف مباع');

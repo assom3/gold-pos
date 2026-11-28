@@ -253,6 +253,8 @@ model PriceUpdate {
 model Sale {
   id          Int      @id @default(autoincrement())
   invoiceNo   String   @unique @db.VarChar(40)
+  // مفتاح عدم التكرار (idempotency) يولّده العميل لكل محاولة بيع
+  clientRequestId String? @unique @db.VarChar(64)
   sellerId    Int
   seller      User     @relation("SaleSeller", fields: [sellerId], references: [id])
 
