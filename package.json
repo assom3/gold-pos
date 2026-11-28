@@ -29,6 +29,7 @@
     "test:financial": "node tools/financial-test.mjs",
     "test:restore": "node tools/restore-test.mjs",
     "test:db-recovery": "node tools/db-recovery-test.mjs",
+    "test:fx": "node tools/fx-integration-test.mjs",
     "docs:pdf": "node tools/build-user-guide.mjs",
     "docs:pdf:spec": "node tools/build-spec-pdf.mjs",
     "typecheck": "npm run typecheck -w @gold/pricing && npm run typecheck -w @gold/api && npm run typecheck -w @gold/web",

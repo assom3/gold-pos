@@ -141,6 +141,8 @@ export default function SaleNew() {
   const shopName = settings?.shopName ?? 'محل الذهب';
   const ounce = priceView?.current.ounce?.value ?? 0;
   const marketFx = priceView?.current.fx?.value ?? 0;
+  /** سعر الصك المصدق المعتمد (Fulus أو يدوي) — فئة مستقلة عن الكاش، ولا يُفترض أنه يساويه */
+  const chequeMarket = priceView?.current.fxCheque?.value ?? 0;
   const activeFx = fxMode === 'CHEQUE' ? valueOf(chequeFx) : valueOf(cashFx);
   const pricesReady = Boolean(priceView?.ready) && ounce > 0 && activeFx > 0;
   const showCost = isOwner || settings?.showCostToSeller === true;
@@ -181,8 +183,12 @@ export default function SaleNew() {
     const rate = priceView?.current.fx?.value;
     if (!rate || rate <= 0) return;
     setCashFx((prev) => (valueOf(prev) > 0 ? prev : rate));
-    setChequeFx((prev) => (valueOf(prev) > 0 ? prev : rate));
   }, [priceView?.current.fx?.value]);
+
+  useEffect(() => {
+    if (!(chequeMarket > 0)) return;
+    setChequeFx((prev) => (valueOf(prev) > 0 ? prev : chequeMarket));
+  }, [chequeMarket]);
 
   /** السعر المقترح حسب سياسة هذه الفاتورة وسعر الصرف المختار */
   function suggestWith(
@@ -276,7 +282,7 @@ export default function SaleNew() {
     const methodId = paymentMethodIdFor(nextFxMode);
     if (methodId) setPaymentMethodId(methodId);
     setCashFx(nextCash);
-    setChequeFx(nextFxMode === 'CHEQUE' && valueOf(nextCheque) <= 0 ? nextCash : nextCheque);
+    setChequeFx(nextFxMode === 'CHEQUE' && valueOf(nextCheque) <= 0 ? (chequeMarket > 0 ? chequeMarket : '') : nextCheque);
   }
 
   const gramForKarat = useMemo(() => {
@@ -380,7 +386,7 @@ export default function SaleNew() {
         settings?.roundingStep === 5 || settings?.roundingStep === 10 ? settings.roundingStep : 0,
       );
       setCashFx(marketFx > 0 ? marketFx : '');
-      setChequeFx(marketFx > 0 ? marketFx : '');
+      setChequeFx(chequeMarket > 0 ? chequeMarket : '');
       setFxMode('CASH');
       const defaultMethod = paymentMethodIdFor('CASH');
       if (defaultMethod) setPaymentMethodId(defaultMethod);
@@ -896,7 +902,14 @@ export default function SaleNew() {
                       placeholder="0.00"
                     />
                   </Field>
-                  <Field label="صرف الصك المصدق">
+                  <Field
+                    label="صرف الصك المصدق"
+                    hint={
+                      chequeMarket > 0
+                        ? `${priceView?.current.fxCheque?.source === 'MANUAL' ? 'يدوي' : 'Fulus'}${priceView?.current.fxCheque?.bankNameAr ? ` · ${priceView.current.fxCheque.bankNameAr}` : ''}: ${fmtMoney(chequeMarket)}`
+                        : 'لا يوجد سعر صك معتمد — أدخله أو حدّده من أسعار الذهب'
+                    }
+                  >
                     <NumberInput
                       value={chequeFx}
                       onChange={(v) => applyContext({ cheque: v, fxMode: 'CHEQUE' })}

@@ -472,3 +472,75 @@ model BackupRun {
   @@index([startedAt])
   @@index([status])
 }
+
+// ───────────────────────────── أسعار الصرف من Fulus.ly ─────────────────────────────
+
+enum FxMode {
+  AUTO   // تلقائي من Fulus
+  MANUAL // يدوي — لا يُكتب فوقه تلقائياً
+}
+
+enum FxCategory {
+  CASH   // سعر الكاش (السوق الموازي)
+  BANK   // شهادة مصرف محدد (صك مصدق) — USD فقط
+  CHEQUE // سعر الصك المصدق المعتمد في الفواتير (مصرف مختار أو قيمة يدوية)
+}
+
+enum FxSource {
+  FULUS
+  MANUAL
+}
+
+/** حالة كل سعر: القيمة التلقائية الأخيرة الصالحة + الإدخال اليدوي + وضع التشغيل */
+model FxRate {
+  id            Int        @id @default(autoincrement())
+  key           String     @unique @db.VarChar(64) // USD:CASH · EUR:CASH · USD:BANK:ncb · USD:CHEQUE
+  currency      String     @db.VarChar(8)
+  category      FxCategory
+  bank          String?    @db.VarChar(40) // slug المصرف (أو المصرف المختار لـCHEQUE)
+  bankNameEn    String?    @db.VarChar(120)
+  bankNameAr    String?    @db.VarChar(120)
+  mode          FxMode     @default(AUTO)
+  autoValue     Decimal?   @db.Decimal(16, 6)
+  autoSourceAt  DateTime?  // وقت نشر السعر عند المصدر
+  autoFetchedAt DateTime?  // وقت جلب التطبيق له
+  manualValue   Decimal?   @db.Decimal(16, 6)
+  manualAt      DateTime?
+  manualById    Int?
+  unavailable   String?    @db.VarChar(40) // مثل PLAN إذا لم تشمله الباقة
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([category])
+}
+
+/** سجل كل سعر (تلقائي أو يدوي) — لا يُحذف ولا يُكتب فوقه */
+model FxRateHistory {
+  id        Int      @id @default(autoincrement())
+  key       String   @db.VarChar(64)
+  value     Decimal  @db.Decimal(16, 6)
+  source    FxSource
+  sourceAt  DateTime?
+  fetchedAt DateTime @default(now())
+  userId    Int?
+
+  @@index([key, fetchedAt])
+}
+
+/** حالة المزامنة (صف واحد id=1): آخر محاولة/نجاح، الأخطاء، استهلاك الحد اليومي */
+model FxSync {
+  id              Int       @id
+  lastAttemptAt   DateTime?
+  lastSuccessAt   DateTime?
+  lastError       String?   @db.VarChar(255)
+  lastErrorKind   String?   @db.VarChar(24)
+  failures        Int       @default(0)
+  nextAttemptAt   DateTime?
+  usageDay        String?   @db.VarChar(10) // اليوم بتوقيت UTC+2
+  usageCount      Int       @default(0)
+  plan            String?   @db.VarChar(16) // FREE | BASIC | PRO (مستنتَج من /currencies)
+  currencies      String?   @db.VarChar(120)
+  eurBlockedDay   String?   @db.VarChar(10)
+  banksBlockedDay String?   @db.VarChar(10)
+  updatedAt       DateTime  @updatedAt
+}

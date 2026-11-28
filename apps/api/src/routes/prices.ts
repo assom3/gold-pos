@@ -6,6 +6,7 @@ import { ah, ok, paging, qInt } from '../lib/http.js';
 import { badRequest, forbidden } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { getCurrentPrices } from '../lib/prices.js';
+import { holdUsdCashManual } from '../lib/fx.js';
 import { GOLDAPI_DOCS_URL, fetchOunceUsd, isGoldApiConfigured } from '../lib/goldapi.js';
 import { isAutoRefreshEnabled } from '../lib/price-scheduler.js';
 import { priceFetchLimiter } from '../middleware/rateLimit.js';
@@ -141,6 +142,9 @@ pricesRouter.post(
       },
       include: { user: { select: { name: true } } },
     });
+
+    // سعر الدولار اليدوي لا تكتب فوقه مزامنة Fulus؛ للعودة للتلقائي استعمل «أسعار الصرف»
+    if (body.type === 'FX') await holdUsdCashManual(body.value, req.user!.id);
 
     await audit({
       userId: req.user!.id,

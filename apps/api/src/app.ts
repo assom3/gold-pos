@@ -11,6 +11,7 @@ import { usersRouter } from './routes/users.js';
 import { lookupsRouter } from './routes/lookups.js';
 import { settingsRouter } from './routes/settings.js';
 import { pricesRouter } from './routes/prices.js';
+import { fxRouter } from './routes/fx.js';
 import { itemsRouter } from './routes/items.js';
 import { salesRouter } from './routes/sales.js';
 import { inventoryRouter } from './routes/inventory.js';
@@ -89,6 +90,7 @@ export function createApp() {
   app.use('/api/lookups', requireAuth, lookupsRouter);
   app.use('/api/settings', requireAuth, settingsRouter);
   app.use('/api/prices', requireAuth, pricesRouter);
+  app.use('/api/fx', requireAuth, fxRouter);
   app.use('/api/items', requireAuth, itemsRouter);
   app.use('/api/sales', requireAuth, salesRouter);
   app.use('/api/inventory', requireAuth, inventoryRouter);

@@ -1,4 +1,5 @@
 import { prisma } from '../db.js';
+import { getCheque, getEur, usdCashRow, type ActiveRate } from './fx.js';
 
 export interface PriceSnapshot {
   value: number;
@@ -11,6 +12,12 @@ export interface PriceSnapshot {
 export interface CurrentPrices {
   ounce: PriceSnapshot | null;
   fx: PriceSnapshot | null;
+  /** وضع سعر الدولار الكاش: تلقائي (Fulus) أو يدوي */
+  fxMode: 'AUTO' | 'MANUAL';
+  /** سعر اليورو كاش (إن توفر) */
+  fxEur: ActiveRate | null;
+  /** سعر الصك المصدق المعتمد (مصرف مختار أو يدوي) — منفصل تماماً عن الكاش */
+  fxCheque: { value: number; source: 'FULUS' | 'MANUAL'; at: string; bank: string | null; bankNameAr: string | null } | null;
   /** هل الأسعار متقادمة حسب إعداد المحل (BR-15) */
   stale: boolean;
   staleHours: number;
@@ -36,11 +43,21 @@ async function latest(type: 'OUNCE' | 'FX'): Promise<PriceSnapshot | null> {
 }
 
 export async function getCurrentPrices(): Promise<CurrentPrices> {
-  const [ounce, fx, setting] = await Promise.all([
+  const [ounce, fxBase, setting, usdRow, fxEur, fxCheque] = await Promise.all([
     latest('OUNCE'),
     latest('FX'),
     prisma.setting.findUnique({ where: { id: 1 } }),
+    usdCashRow(),
+    getEur(),
+    getCheque(),
   ]);
+
+  // في الوضع التلقائي لا يُسجَّل تحديث جديد إن لم يتغير السعر؛ نعتمد وقت آخر جلب ناجح كي لا يبدو السعر متقادماً
+  let fx = fxBase;
+  const fxMode = usdRow?.mode ?? 'MANUAL';
+  if (fx && usdRow?.mode === 'AUTO' && usdRow.autoFetchedAt && usdRow.autoFetchedAt.getTime() > new Date(fx.at).getTime()) {
+    fx = { ...fx, at: usdRow.autoFetchedAt.toISOString() };
+  }
 
   const staleHours = setting?.priceStaleHours ?? 2;
   const ages: number[] = [];
@@ -53,6 +70,9 @@ export async function getCurrentPrices(): Promise<CurrentPrices> {
   return {
     ounce,
     fx,
+    fxMode,
+    fxEur,
+    fxCheque,
     stale,
     staleHours,
     ageHours: ageHours === null ? null : Math.round(ageHours * 100) / 100,
