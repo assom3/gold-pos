@@ -12,6 +12,7 @@
     "predev": "node tools/ensure-db.mjs",
     "predev:api": "node tools/ensure-db.mjs",
     "dev": "concurrently -n api,web -c yellow,cyan \"npm run dev -w @gold/api\" \"npm run dev -w @gold/web\"",
+    "dev:lan": "node tools/dev-lan.mjs",
     "dev:api": "npm run dev -w @gold/api",
     "dev:web": "npm run dev -w @gold/web",
     "codespaces:setup": "bash tools/codespaces-setup.sh",

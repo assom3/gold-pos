@@ -113,9 +113,14 @@ npm.cmd run dev
 # التحقق من القاعدة أو تشغيلها فقط دون بدء الخادم
 npm.cmd run db:ensure
 
+# تشغيل للوصول من جهاز آخر على الشبكة المحلية (يطبع رابط LAN)
+npm.cmd run dev:lan
+
 # إيقاف MySQL بأمان
 powershell -ExecutionPolicy Bypass -File .\tools\mysql-stop.ps1
 ```
+
+> `dev:lan` يختار عنوان IPv4 للشبكة تلقائياً (أو `LAN_IP`) ويشغّل Vite على `0.0.0.0` مع ضبط `APP_ORIGIN` للـAPI. استعمله داخل الشبكة المحلية فقط، ولا تفتح المنفذ للإنترنت.
 
 > `npm.cmd run dev` يستدعي `predev` ← `tools/ensure-db.mjs`. إن كان المنفذ 3306 مفتوحاً يخرج فوراً، وإن كان مغلقاً يشغّل MySQL المحمول كعملية منفصلة (detached) ثم ينتظر جاهزيته. لا يوجد فحص دوري ولا إعادة تشغيل كل بضع دقائق.
 
@@ -124,6 +129,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\mysql-stop.ps1
 | الأمر | الوظيفة |
 |---|---|
 | `npm.cmd run dev` | API + Web معاً (إعادة تحميل تلقائية) مع ضمان تشغيل MySQL أولاً |
+| `npm.cmd run dev:lan` | نفس `dev` لكن متاح لجهاز آخر على الشبكة المحلية (يطبع رابط LAN) |
 | `npm.cmd run dev:api` | الخادم فقط على 4000 مع ضمان تشغيل MySQL أولاً |
 | `npm.cmd run dev:web` | الواجهة فقط على 5173 |
 | `npm.cmd run db:ensure` | التحقق من MySQL وتشغيله فقط إن كان متوقفاً (idempotent) |
@@ -186,6 +192,7 @@ Gold/
 │  ├─ financial-test.mjs    فحص الدقة المالية والتزامن
 │  ├─ restore-test.mjs      فحص النسخ والاستعادة على قاعدة معزولة
 │  ├─ ensure-db.mjs        ضمان تشغيل MySQL قبل dev (عملية منفصلة)
+│  ├─ dev-lan.mjs          تشغيل التطوير للوصول من الشبكة المحلية
 │  ├─ mysql-init.ps1
 │  ├─ mysql-start.ps1
 │  ├─ mysql-stop.ps1
