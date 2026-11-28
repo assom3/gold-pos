@@ -24,10 +24,10 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-lg',
-  md: 'h-10 px-4 text-sm gap-2 rounded-xl',
+  sm: 'h-9 px-3 text-[13px] gap-1.5 rounded-lg sm:h-8',
+  md: 'h-11 px-4 text-sm gap-2 rounded-xl sm:h-10',
   lg: 'h-12 px-6 text-[15px] gap-2.5 rounded-xl',
-  icon: 'h-9 w-9 rounded-lg',
+  icon: 'h-10 w-10 rounded-lg sm:h-9 sm:w-9',
 };
 
 export interface ButtonProps extends ComponentProps<'button'> {
@@ -79,7 +79,7 @@ const CONTROL =
   'disabled:cursor-not-allowed disabled:opacity-60';
 
 export function Input({ className, ...rest }: ComponentProps<'input'>) {
-  return <input className={cn(CONTROL, 'h-10 px-3', className)} {...rest} />;
+  return <input className={cn(CONTROL, 'h-11 min-w-0 px-3 sm:h-10', className)} {...rest} />;
 }
 
 export function Textarea({ className, rows = 3, ...rest }: ComponentProps<'textarea'>) {
@@ -94,7 +94,7 @@ export function Select({ className, children, placeholder, ...rest }: SelectProp
   return (
     <div className="relative">
       <select
-        className={cn(CONTROL, 'h-10 appearance-none pe-3 ps-9', className)}
+        className={cn(CONTROL, 'h-11 min-w-0 appearance-none pe-3 ps-9 sm:h-10', className)}
         {...rest}
       >
         {placeholder ? <option value="">{placeholder}</option> : null}
@@ -106,6 +106,23 @@ export function Select({ className, children, placeholder, ...rest }: SelectProp
       />
     </div>
   );
+}
+
+/**
+ * توحيد النص الرقمي المُدخَل: لوحات المفاتيح العربية على الهاتف تُنتج فاصلة عشرية
+ * (٫ أو ، أو ,) وأرقاماً هندية (٠-٩ / ۰-۹)؛ نحوّلها كلها إلى أرقام لاتينية ونقطة واحدة.
+ */
+export function normalizeNumericText(raw: string, allowNegative = false): string {
+  let s = raw
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٫٬،,․．。]/g, '.');
+  s = s.replace(allowNegative ? /[^\d.-]/g : /[^\d.]/g, '');
+  if (allowNegative && s.indexOf('-') > 0) s = s.replace(/-/g, '');
+  // نقطة عشرية واحدة فقط
+  const first = s.indexOf('.');
+  if (first !== -1) s = s.slice(0, first + 1) + s.slice(first + 1).replace(/\./g, '');
+  return s;
 }
 
 export interface NumberInputProps extends Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'type'> {
@@ -138,14 +155,18 @@ export function NumberInput({
     <div className="relative" dir="ltr">
       <input
         inputMode="decimal"
+        enterKeyHint="done"
         autoComplete="off"
         dir="ltr"
+        {...rest}
         value={text}
+        onBlur={(e) => {
+          // تنظيف النقطة المعلّقة (مثل «5.») عند مغادرة الحقل
+          if (/^-?\d*\.$/.test(text)) setText(text.slice(0, -1));
+          rest.onBlur?.(e);
+        }}
         onChange={(e) => {
-          const pattern = allowNegative ? /[^\d.-]/g : /[^\d.]/g;
-          let next = e.target.value.replace(pattern, '');
-          if (allowNegative && next.indexOf('-') > 0) next = next.replace(/-/g, '');
-          next = next.replace(/(\..*)\./g, '$1');
+          const next = normalizeNumericText(e.target.value, allowNegative);
           setText(next);
           if (next === '' || next === '.' || next === '-') {
             onChange('');
@@ -157,8 +178,8 @@ export function NumberInput({
             onChange(parsed);
           }
         }}
-        className={cn(CONTROL, 'h-10 px-3 text-start tabular-nums', suffix && 'pe-16', className)}
-        {...rest}
+        className={cn(CONTROL, 'h-11 min-w-0 px-3 text-start tabular-nums sm:h-10', className)}
+        style={suffix ? { paddingInlineEnd: `${Math.min(5, 1.1 + suffix.length * 0.55)}rem` } : undefined}
       />
       {suffix ? (
         <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
@@ -277,7 +298,7 @@ export function Checkbox({
 
 export function Card({ className, children, ...rest }: ComponentProps<'div'>) {
   return (
-    <div className={cn('card p-5', className)} {...rest}>
+    <div className={cn('card p-4 sm:p-5', className)} {...rest}>
       {children}
     </div>
   );
@@ -444,10 +465,10 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap items-end justify-between gap-4', className)}>
+    <div className={cn('flex flex-wrap items-end justify-between gap-3 sm:gap-4', className)}>
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-text">{title}</h1>
-        {subtitle ? <p className="mt-1 text-[13px] leading-5 text-muted">{subtitle}</p> : null}
+        <h1 className="text-xl font-semibold leading-tight tracking-tight text-text sm:text-[22px]">{title}</h1>
+        {subtitle ? <p className="mt-1 hidden text-[13px] leading-5 text-muted sm:block">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -466,7 +487,7 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn('-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1 scroll-thin', className)}>
+    <div className={cn('no-scrollbar -mx-1 flex gap-1 overflow-x-auto border-b border-border px-1', className)}>
       {items.map((item) => {
         const active = item.value === value;
         const Icon = item.icon;

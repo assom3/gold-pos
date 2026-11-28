@@ -82,7 +82,7 @@ export function AppShell() {
   const items = NAV.filter((item) => !item.ownerOnly || isOwner);
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       {/* السايدبار */}
       {drawer ? (
         <button
@@ -152,14 +152,16 @@ export function AppShell() {
         </div>
       </aside>
 
+      <BottomNav onMore={() => setDrawer(true)} />
+
       {/* المحتوى */}
       <div className="lg:ps-[268px]">
-        <header className="no-print sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
-          <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-5">
+        <header className="no-print sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-md">
+          <div className="flex h-14 items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-5">
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="hidden"
               onClick={() => setDrawer(true)}
               aria-label="فتح القائمة"
             >
@@ -174,9 +176,10 @@ export function AppShell() {
               <span className="text-xs font-medium text-muted">السوق الآن</span>
             </div>
 
-            <PricePills view={priceView} />
+            <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-text md:hidden">{settings?.shopName ?? 'محل الذهب'}</p>
+            <PricePills view={priceView} className="hidden md:flex" />
 
-            <div className="ms-auto flex items-center gap-1.5">
+            <div className="flex items-center gap-1 md:ms-auto md:gap-1.5">
               {priceView?.current.stale ? (
                 <Badge tone="warning" dot className="hidden sm:inline-flex">
                   السعر متقادم
@@ -194,9 +197,10 @@ export function AppShell() {
               <UserMenu onLogout={async () => { await logout(); navigate('/login', { replace: true }); }} />
             </div>
           </div>
+          <PricePills view={priceView} compact className="border-t border-border/60 px-3 py-1.5 md:hidden" />
         </header>
 
-        <main className="mx-auto w-full max-w-[1400px] px-3 py-5 sm:px-5 sm:py-6 lg:px-7">
+        <main className="mx-auto w-full max-w-[1400px] px-3 pb-28 pt-4 sm:px-5 sm:py-6 lg:px-7 lg:pb-8">
           <Outlet />
         </main>
       </div>
@@ -206,7 +210,15 @@ export function AppShell() {
 
 /* ══════════════ شريط الأسعار ══════════════ */
 
-function PricePills({ view }: { view: PriceTableView | undefined }) {
+function PricePills({
+  view,
+  compact = false,
+  className,
+}: {
+  view: PriceTableView | undefined;
+  compact?: boolean;
+  className?: string;
+}) {
   const current: CurrentPrices | undefined = view?.current;
   const row21 = view?.table?.rows.find((r) => r.karat === 21);
 
@@ -217,12 +229,13 @@ function PricePills({ view }: { view: PriceTableView | undefined }) {
   ];
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scroll-thin">
+    <div className={cn(compact ? 'grid grid-cols-3 gap-1.5' : 'flex min-w-0 items-center gap-1.5 overflow-x-auto scroll-thin', className)}>
       {pills.map((pill) => (
         <div
           key={pill.label}
           className={cn(
-            'flex shrink-0 items-baseline gap-1.5 rounded-lg border px-2 py-1 sm:px-2.5',
+            'flex items-baseline gap-1 whitespace-nowrap rounded-lg border px-2 py-1 sm:gap-1.5 sm:px-2.5',
+            compact ? 'min-w-0 justify-center px-1' : 'shrink-0',
             pill.accent ? 'border-[color-mix(in_oklab,var(--gold)_30%,transparent)] bg-goldsoft/70' : 'border-border bg-surface',
           )}
           title={`${pill.label}: ${pill.value}${pill.label === 'صرف' ? '' : ` · ${RAW_GOLD_PRICE_NOTE}`}`}
@@ -401,5 +414,63 @@ function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => 
         </p>
       </div>
     </Modal>
+  );
+}
+
+/* ══════════════ شريط التنقل السفلي (الهاتف) ══════════════ */
+
+const BOTTOM_NAV: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
+  { to: '/', label: 'الرئيسية', icon: LayoutDashboard, end: true },
+  { to: '/items', label: 'الذهب', icon: Gem },
+  { to: '/sales/new', label: 'بيع جديد', icon: ShoppingCart },
+  { to: '/prices', label: 'الأسعار', icon: Coins },
+];
+
+function BottomNav({ onMore }: { onMore: () => void }) {
+  const itemClass = (active: boolean) =>
+    cn(
+      'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors',
+      active ? 'text-gold' : 'text-muted',
+    );
+
+  return (
+    <nav
+      aria-label="التنقل السريع"
+      className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur-md lg:hidden"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    >
+      <div className="mx-auto flex h-16 max-w-xl items-stretch gap-1 px-2 py-1">
+        {BOTTOM_NAV.map((item) => {
+          const primary = item.to === '/sales/new';
+          return (
+            <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => itemClass(isActive)}>
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={cn(
+                      'grid h-7 w-12 place-items-center rounded-full transition-colors',
+                      primary
+                        ? 'bg-gold text-[#1b1505]'
+                        : isActive
+                          ? 'bg-goldsoft'
+                          : '',
+                    )}
+                  >
+                    <item.icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </>
+              )}
+            </NavLink>
+          );
+        })}
+        <button type="button" onClick={onMore} className={itemClass(false)} aria-label="المزيد">
+          <span className="grid h-7 w-12 place-items-center rounded-full">
+            <Menu className="size-5" aria-hidden />
+          </span>
+          <span>المزيد</span>
+        </button>
+      </div>
+    </nav>
   );
 }

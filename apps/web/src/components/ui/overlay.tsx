@@ -60,7 +60,7 @@ export function Modal({
         aria-modal="true"
         aria-label={typeof title === 'string' ? title : undefined}
         className={cn(
-          'animate-in relative z-10 flex max-h-[92vh] w-full flex-col overflow-hidden border border-border bg-surface shadow-[var(--shadow-l)]',
+          'animate-in relative z-10 flex max-h-[92dvh] w-full flex-col overflow-hidden border border-border bg-surface shadow-[var(--shadow-l)]',
           'rounded-t-2xl sm:rounded-2xl',
           SIZES[size],
           className,
