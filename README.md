@@ -135,6 +135,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\mysql-stop.ps1
 | `npm.cmd run dev:api` | الخادم فقط على 4000 مع ضمان تشغيل MySQL أولاً |
 | `npm.cmd run dev:web` | الواجهة فقط على 5173 |
 | `npm.cmd run test:db-recovery` | يقتل MySQL فعلياً ويتحقق من التعافي ومنع تكرار الفواتير (على API موصول بقاعدة اختبار فقط) |
+| `npm.cmd run db:sync` | مزامنة مخطط القاعدة تلقائياً (إضافي فقط + نسخة احتياطية)؛ يعمل ضمن `dev` فلا حاجة لـ`db:push` اليدوي عند تحديث الكود |
 | `npm.cmd run db:ensure` | التحقق من MySQL وتشغيله فقط إن كان متوقفاً (idempotent) |
 | `npm.cmd run build` | بناء الإنتاج للخادم والواجهة |
 | `npm.cmd run typecheck` | فحص أنواع الحزم الثلاث |
@@ -195,6 +196,7 @@ Gold/
 │  ├─ financial-test.mjs    فحص الدقة المالية والتزامن
 │  ├─ restore-test.mjs      فحص النسخ والاستعادة على قاعدة معزولة
 │  ├─ ensure-db.mjs        ضمان تشغيل MySQL قبل dev (عبر المشرف)
+│  ├─ db-sync.mjs           مزامنة المخطط تلقائياً (إضافي فقط) ضمن dev
 │  ├─ mysql-supervisor.mjs  مشرف يعيد تشغيل mysqld عند توقفه
 │  ├─ mysql-service.ps1     تثبيت MySQL كخدمة Windows (اختياري)
 │  ├─ db-recovery-test.mjs  فحص تعافي الاتصال بقتل MySQL فعلياً
