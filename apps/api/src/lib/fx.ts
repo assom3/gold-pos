@@ -152,6 +152,18 @@ export async function ensureBaseRows(): Promise<void> {
   for (const b of base) {
     await prisma.fxRate.upsert({ where: { key: b.key }, update: {}, create: b });
   }
+
+  // ترحيل آمن: إن كان آخر سعر صرف في النظام مُدخلاً يدوياً قبل تفعيل Fulus فيبقى يدوياً ولا تستبدله المزامنة
+  const usd = await prisma.fxRate.findUnique({ where: { key: USD_CASH } });
+  if (usd && usd.autoValue === null && usd.manualValue === null) {
+    const last = await prisma.priceUpdate.findFirst({ where: { type: 'FX' }, orderBy: { createdAt: 'desc' } });
+    if (last?.source === 'MANUAL') {
+      await prisma.fxRate.update({
+        where: { key: USD_CASH },
+        data: { mode: 'MANUAL', manualValue: last.value, manualAt: last.createdAt, manualById: last.userId },
+      });
+    }
+  }
 }
 
 /** يسجّل سعر USD الكاش النشط في PriceUpdate(FX) كي تعمل كل الحسابات الحالية على نفس القيمة */
